@@ -132,10 +132,10 @@ namespace Vintagestory.GameContent
         public override void StartExecute()
         {
             // Avoid playing the sound at the start
-            AssetLocation savedSound = sound;
-            sound = null;
+            var savedSound = soundAttr;
+            soundAttr = null;
             base.StartExecute();
-            sound = savedSound;
+            soundAttr = savedSound;
 
             laid = false;
         }
@@ -384,19 +384,18 @@ namespace Vintagestory.GameContent
 
         private void MakeLaySound()
         {
-            if (sound == null) return;
-
+            if (soundAttr == null) return;
             if (soundStartMs > 0)
             {
                 entity.World.RegisterCallback((dt) =>
                 {
-                    entity.World.PlaySoundAt(sound, entity, null, true, soundRange);
+                    entity.World.PlaySoundAt(soundAttr.Value, entity);
                     lastSoundTotalMs = entity.World.ElapsedMilliseconds;
                 }, soundStartMs);
             }
             else
             {
-                entity.World.PlaySoundAt(sound, entity, null, true, soundRange);
+                entity.World.PlaySoundAt(soundAttr.Value, entity);
                 lastSoundTotalMs = entity.World.ElapsedMilliseconds;
             }
         }

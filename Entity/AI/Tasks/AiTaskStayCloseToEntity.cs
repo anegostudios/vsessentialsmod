@@ -126,6 +126,7 @@ namespace Vintagestory.GameContent
             base.SetDefaultValues();
             ExecutionChance = 0.01;
             searchRange = 8f;
+            friendlyTarget = true;
         }
 
         public override void AfterInitialize()

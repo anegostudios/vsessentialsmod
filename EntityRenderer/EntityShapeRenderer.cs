@@ -379,7 +379,7 @@ namespace Vintagestory.GameContent
             if (DisplayChatMessages && messageTextures.Count > 0)
             {
                 MessageTexture tex = messageTextures.Last();
-                if (capi.World.ElapsedMilliseconds > tex.receivedTime + 3500 + 100 * (tex.message.Length - 10))
+                if (capi.World.ElapsedMilliseconds > tex.receivedTime + 4000 + 200 * (tex.message.Length - 10))
                 {
                     messageTextures.RemoveAt(messageTextures.Count - 1);
                     tex.tex.Dispose();
@@ -856,7 +856,7 @@ namespace Vintagestory.GameContent
 
             if (messageTextures != null)
             {
-                offY += 0;
+                offY += 40;
 
                 foreach (MessageTexture mt in messageTextures)
                 {

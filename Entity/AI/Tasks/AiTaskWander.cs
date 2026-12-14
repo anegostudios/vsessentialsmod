@@ -20,8 +20,8 @@ namespace Vintagestory.GameContent
         float? preferredLightLevel;
         float targetDistance = 0.12f;
 
-        NatFloat wanderRangeHorizontal = NatFloat.createStrongerInvexp(3, 40);
-        NatFloat wanderRangeVertical = NatFloat.createStrongerInvexp(3, 10);
+        NatFloat wanderRangeHorizontal;
+        NatFloat wanderRangeVertical;
 
         public bool StayCloseToSpawn;
         public Vec3d SpawnPosition;
@@ -49,8 +49,6 @@ namespace Vintagestory.GameContent
 
         public AiTaskWander(EntityAgent entity, JsonObject taskConfig, JsonObject aiConfig) : base(entity, taskConfig, aiConfig)
         {
-            float wanderRangeMin=3, wanderRangeMax=30;
-
             if (taskConfig["maxDistanceToSpawn"].Exists)
             {
                 StayCloseToSpawn = true;
@@ -66,9 +64,12 @@ namespace Vintagestory.GameContent
 
             targetDistance = taskConfig["targetDistance"].AsFloat(0.12f);
             moveSpeed = taskConfig["movespeed"].AsFloat(0.03f);
-            wanderRangeMin = taskConfig["wanderRangeMin"].AsFloat(3);
-            wanderRangeMax = taskConfig["wanderRangeMax"].AsFloat(30);
+            float wanderRangeMin = taskConfig["wanderRangeMin"].AsFloat(3);
+            float wanderRangeMax = taskConfig["wanderRangeMax"].AsFloat(30);
             wanderRangeHorizontal = NatFloat.createInvexp(wanderRangeMin, wanderRangeMax);
+            float wanderRangeVertMin = taskConfig["wanderRangeVertMin"].AsFloat(3);
+            float wanderRangeVertMax = taskConfig["wanderRangeVertMax"].AsFloat(10);
+            wanderRangeVertical = NatFloat.createStrongerInvexp(wanderRangeVertMin, wanderRangeVertMax);
             maxHeight = taskConfig["maxHeight"].AsFloat(7f);
 
             preferredLightLevel = taskConfig["preferredLightLevel"].AsFloat(-99);

@@ -72,6 +72,7 @@ namespace FluffyClouds {
             program.Uniform("time", time);
             program.Uniform("PerceptionEffectIntensity", capi.Render.ShaderUniforms.PerceptionEffectIntensity);
             program.BindTexture2D("depthTex", capi.Render.FrameBuffers[(int)EnumFrameBuffer.Primary].DepthTextureId, 0);
+            program.BindTexture2D("liquidDepth", capi.Render.FrameBuffers[(int)EnumFrameBuffer.LiquidDepth].DepthTextureId, 4);
             program.BindTexture2D("cloudMap", map.TextureMap, 8);
             program.BindTexture2D("cloudCol", map.TextureCol, 9);
 

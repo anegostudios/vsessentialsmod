@@ -89,9 +89,9 @@ namespace Vintagestory.GameContent
         public int RequiresBehindSlots { get; set; }
 
 
-        public CompositeShape GetAttachedShape(ItemStack stack, Entity forEntity, string slotCode) => GetAttachedShape(stack, forEntity, slotCode, null);
+        public CompositeShape GetAttachedShape(ItemStack stack, Entity? forEntity, string slotCode) => GetAttachedShape(stack, forEntity, slotCode, null);
 
-        public CompositeShape GetAttachedShape(ItemStack stack, Entity forEntity, string slotCode, string? layer)
+        public CompositeShape GetAttachedShape(ItemStack stack, Entity? forEntity, string slotCode, string? layer)
         {
             if (AttachedShapeByVariantBySlotCode != null)
             {
@@ -146,9 +146,9 @@ namespace Vintagestory.GameContent
             return stack.Class == EnumItemClass.Item ? stack.Item.Shape : stack.Block.Shape;
         }
 
-        public IDictionary<string, CompositeTexture> GetAttachedTextures(ItemStack stack, Entity forEntity, string slotCode) => GetAttachedTextures(stack, forEntity, slotCode, null);
+        public IDictionary<string, CompositeTexture> GetAttachedTextures(ItemStack stack, Entity? forEntity, string slotCode) => GetAttachedTextures(stack, forEntity, slotCode, null);
 
-        public IDictionary<string, CompositeTexture> GetAttachedTextures(ItemStack stack, Entity forEntity, string slotCode, string? layer)
+        public IDictionary<string, CompositeTexture> GetAttachedTextures(ItemStack stack, Entity? forEntity, string slotCode, string? layer)
         {
             if (AttachedTexturesByVariantBySlotCode != null)
             {
@@ -218,7 +218,7 @@ namespace Vintagestory.GameContent
             public bool NothingToSubstitute() => Animal == null && Variant == null && Layer == null && AdditionalVariant == null;
         }
 
-        protected static CompositeTexture resolve(CompositeTexture texture, ItemStack stack, Entity forEntity, string? layer = null, string? slot = null, bool clone = true)
+        protected static CompositeTexture resolve(CompositeTexture texture, ItemStack stack, Entity? forEntity, string? layer = null, string? slot = null, bool clone = true)
         {
             SubstituteValues values = GetSubstituteValues(stack, forEntity, layer, slot);
 
@@ -229,7 +229,7 @@ namespace Vintagestory.GameContent
             return resolveTexture(clonedTexture, values);
         }
 
-        protected static CompositeShape resolve(CompositeShape shape, ItemStack stack, Entity forEntity, string? layer = null, string? slot = null, bool clone = true)
+        protected static CompositeShape resolve(CompositeShape shape, ItemStack stack, Entity? forEntity, string? layer = null, string? slot = null, bool clone = true)
         {
             SubstituteValues values = GetSubstituteValues(stack, forEntity, layer, slot);
 
@@ -240,11 +240,11 @@ namespace Vintagestory.GameContent
             return resolveShape(clonedShape, values);
         }
 
-        protected static SubstituteValues GetSubstituteValues(ItemStack stack, Entity forEntity, string? layer = null, string? slot = null)
+        protected static SubstituteValues GetSubstituteValues(ItemStack stack, Entity? forEntity, string? layer = null, string? slot = null)
         {
             API.Datastructures.OrderedDictionary<string, string>? animalMapping = stack.ItemAttributes["animalMapping"]?.AsObject<API.Datastructures.OrderedDictionary<string, string>>();
             string? animalMappedValue = null;
-            if (animalMapping != null)
+            if (animalMapping != null && forEntity != null)
             {
                 foreach ((string animalWildcard, string mappedValue) in animalMapping)
                 {

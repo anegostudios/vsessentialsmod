@@ -148,20 +148,19 @@ namespace Vintagestory.GameContent
             {
                 if (pinnedTo != null)
                 {
-                    Entity pinnedToMounted = pinnedTo;
-                    pinnedToMounted = (pinnedToMounted as EntityAgent)?.MountedOn?.Entity ?? pinnedToMounted;
+                    Entity ePinnedToActual = (pinnedTo as EntityAgent)?.MountedOn?.Entity ?? pinnedTo;
 
-                    if (pinnedToMounted.ShouldDespawn && pinnedToMounted.DespawnReason?.Reason != EnumDespawnReason.Unload)
+                    if (ePinnedToActual.ShouldDespawn && ePinnedToActual.DespawnReason?.Reason != EnumDespawnReason.Unload)
                     {
                         UnPin();
                         return;
                     }
 
-                    float weight = pinnedToMounted.Properties.Weight;
+                    float weight = ePinnedToActual.Properties.Weight;
 
                     float counterTensionStrength = GameMath.Clamp(50f / weight, 0.1f, 2f);
 
-                    bool extraResist = (pinnedToMounted as EntityAgent)?.Controls.Sneak == true || (pinnedToMounted is EntityPlayer && (pinnedToMounted.AnimManager?.IsAnimationActive("sit") == true || pinnedToMounted.AnimManager?.IsAnimationActive("sleep") == true));
+                    bool extraResist = (ePinnedToActual as EntityAgent)?.Controls.Sneak == true || (ePinnedToActual is EntityPlayer && (ePinnedToActual.AnimManager?.IsAnimationActive("sit") == true || ePinnedToActual.AnimManager?.IsAnimationActive("sleep") == true));
                     float tensionResistStrength = weight / 10f * (extraResist ? 200 : 1);
 
                     var eplr = pinnedTo as EntityPlayer;
@@ -237,7 +236,7 @@ namespace Vintagestory.GameContent
 
 
 
-                        bool isGrounded = pinnedToMounted.OnGround;
+                        bool isGrounded = ePinnedToActual.OnGround;
                         bool isTaut = extension > 0.05;
 
                         if (isTaut && isGrounded)
@@ -248,7 +247,7 @@ namespace Vintagestory.GameContent
                                 GameMath.Clamp(Math.Abs(TensionDirection.Z) + horizontalForce - pullBackDiag, 0.0, 400.0) * Math.Sign(TensionDirection.Z)
                              ) * f;
 
-                            pinnedToMounted.Pos.Motion.Add(tensionDrag);
+                            ePinnedToActual.Pos.Motion.Add(tensionDrag);
 
                         }
                         else if (isTaut)
@@ -259,7 +258,7 @@ namespace Vintagestory.GameContent
                                 GameMath.Clamp(Math.Abs(TensionDirection.Z * 0.1) + (horizontalForce - pullBackDiag) * 0.5, 0.0, 400.0) * Math.Sign(TensionDirection.Z)
                              ) * f;
 
-                            pinnedToMounted.Pos.Motion.Add(tensionDrag);
+                            ePinnedToActual.Pos.Motion.Add(tensionDrag);
 
                         }
                         else

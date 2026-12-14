@@ -17,6 +17,7 @@ namespace Vintagestory.GameContent
     {
         public List<Entity>[] Entities;
         public List<Entity>[] InanimateEntities;
+        public bool HasEntities { get; private set; }
 
         public EntityPartitionChunk()
         {
@@ -29,7 +30,18 @@ namespace Vintagestory.GameContent
                 FetchOrCreateList(ref Entities[gridIndex]) :
                 FetchOrCreateList(ref (InanimateEntities ??= new List<Entity>[EntityPartitioning.partitionsLength * EntityPartitioning.partitionsLength])[gridIndex]);
             list.Add(e);
+            HasEntities = true;
             return list;
+        }
+
+        public void ClearEntities()
+        {
+            foreach (var list in Entities) list?.Clear();
+            if (InanimateEntities != null)
+            {
+                foreach (var list in InanimateEntities) list?.Clear();
+            }
+            HasEntities = false;
         }
 
         private List<Entity> FetchOrCreateList(ref List<Entity> list)
@@ -133,8 +145,11 @@ namespace Vintagestory.GameContent
             long chunkMapSizeZ = api.World.BlockAccessor.MapSizeZ / chunkSize;
             double largestTouchDistance = 0;
 
-            var Partitions = this.Partitions;
-            Partitions.Clear();
+            var partitions = Partitions;
+            foreach (var partition in partitions.Values)
+            {
+                partition.ClearEntities();
+            }
 
             foreach (var entity in entities)
             {
@@ -152,14 +167,19 @@ namespace Vintagestory.GameContent
 
                 long nowInChunkIndex3d = MapUtil.Index3dL(x / chunkSize, (int)pos.InternalY / chunkSize, z / chunkSize, chunkMapSizeX, chunkMapSizeZ);
 
-            if (!Partitions.TryGetValue(nowInChunkIndex3d, out EntityPartitionChunk partition))
-            {
-                Partitions[nowInChunkIndex3d] = partition = new EntityPartitionChunk();
+                if (!partitions.TryGetValue(nowInChunkIndex3d, out EntityPartitionChunk partition))
+                {
+                    partitions[nowInChunkIndex3d] = partition = new EntityPartitionChunk();
+                }
+
+                var list = partition.Add(entity, gridIndex);
+                if (entity is EntityPlayer ep) ep.entityListForPartitioning = list;
             }
 
-            var list = partition.Add(entity, gridIndex);
-            if (entity is EntityPlayer ep) ep.entityListForPartitioning = list;
-        }
+            foreach (var (index, partition) in partitions)
+            {
+                if (!partition.HasEntities) partitions.Remove(index);
+            }
 
             this.LargestTouchDistance = largestTouchDistance;   // Only write to the field when we finished the operation, there could be 10k entities
         }
@@ -168,6 +188,7 @@ namespace Vintagestory.GameContent
         public void RePartitionPlayer(EntityPlayer entity)
         {
             entity.entityListForPartitioning?.Remove(entity);
+            Partitions.Clear();
             PartitionEntities(new Entity[] { entity });
         }
 

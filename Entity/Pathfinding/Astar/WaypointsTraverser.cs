@@ -515,8 +515,9 @@ namespace Vintagestory.Essentials
                 }
                 else
                 {
-                    float factor = movingSpeed * GlobalConstants.OverallSpeedMultiplier / (float) Math.Sqrt(targetVec.X * targetVec.X + targetVec.Z * targetVec.Z);
-                    controls.FlyVector.Y = targetVec.Y * factor;
+                    controls.FlyVector.Y = targetVec.Y * movingSpeed * GlobalConstants.OverallSpeedMultiplier;
+                    //float factor = movingSpeed * GlobalConstants.OverallSpeedMultiplier / (float) Math.Sqrt(targetVec.X * targetVec.X + targetVec.Z * targetVec.Z);
+                    //controls.FlyVector.Y = targetVec.Y * factor;
                 }
             }
             else if (entity.Swimming)

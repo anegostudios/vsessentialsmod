@@ -548,7 +548,7 @@ namespace Vintagestory.ServerMods
 
                         int ly = y % chunksize;
                         var block = api.World.Blocks[chunks[y / chunksize].Data.GetFluid((ly * chunksize + lz) * chunksize + lx)];
-                        if (block.LiquidCode != null)
+                        if (block.LiquidCode != null && block.LiquidCode != "lava") // Must allow lava tho or we get broken large caverns
                         {
                             return false;
                         }

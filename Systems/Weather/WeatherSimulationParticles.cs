@@ -248,7 +248,7 @@ namespace Vintagestory.GameContent
                 .HandleWith(args =>
                 {
                     precipParticleMul = (float) args[0];
-                    return TextCommandResult.Success();
+                    return TextCommandResult.Success("Ok, multiplier set");
                 })
             ;
         }

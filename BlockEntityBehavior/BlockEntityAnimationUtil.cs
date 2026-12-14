@@ -93,7 +93,7 @@ namespace Vintagestory.GameContent
 
                 initializedRenderer.ShouldRender = false;
                 bool hasActiveAnimation = activeAnimationsByAnimCode.Count > 0;
-                EnumStaticAnimState handoff = hasActiveAnimation ? initializedState.OnAnimationChanged() : EnumStaticAnimState.None;
+                EnumStaticAnimState handoff = hasActiveAnimation ? initializedState.RequestAnimatedRendering() : EnumStaticAnimState.None;
                 settledMesh = hasActiveAnimation ? null : BakePose();
                 staticMeshInitialized = true;
                 UpdateStaticAnimState(handoff);
@@ -137,7 +137,7 @@ namespace Vintagestory.GameContent
         /// </summary>
         public void NotifyAnimationChanged()
         {
-            if (UsesStaticMesh && !disposed) UpdateStaticAnimState(staticAnimationState.OnAnimationChanged());
+            if (UsesStaticMesh && !disposed) UpdateStaticAnimState(staticAnimationState.RequestAnimatedRendering());
         }
 
         public override bool StartAnimation(AnimationMetaData meta)
@@ -198,7 +198,7 @@ namespace Vintagestory.GameContent
             {
                 if (disposed || staticAnimationState != requestedState || staticAnimationState.Generation != generation) return;
 
-                EnumStaticAnimState next = staticAnimationState.CompleteHandoff(generation);
+                EnumStaticAnimState next = staticAnimationState.OnTerrainMeshRebuilt(generation);
                 renderer.ShouldRender = staticAnimationState.RenderAnimation;
                 UpdateStaticAnimState(next);
             });
@@ -311,42 +311,55 @@ namespace Vintagestory.GameContent
         AddTerrainMesh
     }
 
-    /// <summary>Serializes terrain/animation handoffs while retaining the latest animation request.</summary>
-    internal sealed class StaticAnimationState(float settleDurationSeconds)
+    /// <summary>
+    /// Holds the state of a static animation that is baked into a terrain mesh after it has settled
+    /// </summary>
+    /// <param name="settleDurationSeconds"></param>
+    internal sealed class StaticAnimationState
     {
-        private enum EnumPhase { Static, RemovingTerrainMesh, Animated, AddingTerrainMesh }
+        private enum EnumPhase { Static, WaitingForTerrainMeshRemoval, Animated, WaitingForTerrainMeshAddition }
 
+        private readonly float settleDurationSeconds;
         private EnumPhase phase;
         private float secondsRemaining;
         private bool animationRequested;
 
+        public StaticAnimationState(float settleDurationSeconds)
+        {
+            this.settleDurationSeconds = settleDurationSeconds;
+        }
+
         public int Generation { get; private set; }
         public bool AdvanceAnimation => phase == EnumPhase.Animated;
-        public bool RenderAnimation => phase == EnumPhase.Animated || phase == EnumPhase.AddingTerrainMesh;
-        public bool IncludeTerrainMesh => phase == EnumPhase.Static || phase == EnumPhase.AddingTerrainMesh;
+        public bool RenderAnimation => phase == EnumPhase.Animated || phase == EnumPhase.WaitingForTerrainMeshAddition;
+        public bool IncludeTerrainMesh => phase == EnumPhase.Static || phase == EnumPhase.WaitingForTerrainMeshAddition;
+
+
+
 
         public bool RefreshPendingTerrainMesh()
         {
-            if (phase != EnumPhase.AddingTerrainMesh) return false;
+            if (phase != EnumPhase.WaitingForTerrainMeshAddition) return false;
             Generation++;
             return true;
         }
 
-        public EnumStaticAnimState OnAnimationChanged()
+        public EnumStaticAnimState RequestAnimatedRendering()
         {
             switch (phase)
             {
                 case EnumPhase.Static:
-                    phase = EnumPhase.RemovingTerrainMesh;
+                    phase = EnumPhase.WaitingForTerrainMeshRemoval;
                     Generation++;
                     return EnumStaticAnimState.RemoveTerrainMesh;
                 case EnumPhase.Animated:
                     secondsRemaining = settleDurationSeconds;
                     break;
-                case EnumPhase.AddingTerrainMesh:
+                case EnumPhase.WaitingForTerrainMeshAddition:
                     animationRequested = true;
                     break;
             }
+
             return EnumStaticAnimState.None;
         }
 
@@ -357,29 +370,31 @@ namespace Vintagestory.GameContent
             secondsRemaining = Math.Max(0, secondsRemaining - deltaTime);
             if (secondsRemaining > 0) return EnumStaticAnimState.None;
 
-            phase = EnumPhase.AddingTerrainMesh;
+            phase = EnumPhase.WaitingForTerrainMeshAddition;
             Generation++;
+
             return EnumStaticAnimState.AddTerrainMesh;
         }
 
-        public EnumStaticAnimState CompleteHandoff(int generation)
+        public EnumStaticAnimState OnTerrainMeshRebuilt(int generation)
         {
             if (generation != Generation) return EnumStaticAnimState.None;
 
-            if (phase == EnumPhase.RemovingTerrainMesh)
+            if (phase == EnumPhase.WaitingForTerrainMeshRemoval)
             {
                 phase = EnumPhase.Animated;
                 secondsRemaining = settleDurationSeconds;
             }
-            else if (phase == EnumPhase.AddingTerrainMesh)
+            else if (phase == EnumPhase.WaitingForTerrainMeshAddition)
             {
                 phase = EnumPhase.Static;
                 if (animationRequested)
                 {
                     animationRequested = false;
-                    return OnAnimationChanged();
+                    return RequestAnimatedRendering();
                 }
             }
+
             return EnumStaticAnimState.None;
         }
     }

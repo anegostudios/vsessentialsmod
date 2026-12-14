@@ -81,18 +81,24 @@ namespace Vintagestory.GameContent
 
             JsonObject[] availStates = typeAttributes["states"].AsArray();
 
-            availableStates = new EmotionState[availStates.Length];
+            EmotionState[] states = new EmotionState[availStates.Length];
             int i = 0;
             foreach (JsonObject obj in availStates)
             {
+                bool enabled = obj["enabled"].AsBool(true);
+                if (!enabled) continue;
+
                 EmotionState state = obj.AsObject<EmotionState>();
-                availableStates[i++] = state;
+                states[i++] = state;
 
                 if (state.EntityCodes != null)
                 {
                     state.EntityCodeLocs = state.EntityCodes.Select(str => new AssetLocation(str)).ToArray();
                 }
             }
+
+            availableStates = new EmotionState[i];
+            Array.Copy(states, 0, availableStates, 0, availableStates.Length);
 
             tickAccum = (float)(entity.World.Rand.NextDouble() * 0.33);  // Spread out the ticking if a lot of entities load at the same time, such as at server start
 

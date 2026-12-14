@@ -166,10 +166,6 @@ namespace Vintagestory.GameContent
         public void LoadAdjacentSims(Vec3d pos)
         {
             int regSize = api.World.BlockAccessor.RegionSize;
-
-            int hereRegX = (int)pos.X / regSize;
-            int hereRegZ = (int)pos.Z / regSize;
-
             int topLeftRegX = (int)Math.Round(pos.X / regSize) - 1;
             int topLeftRegZ = (int)Math.Round(pos.Z / regSize) - 1;
 
@@ -188,11 +184,6 @@ namespace Vintagestory.GameContent
                     }
 
                     AdjacentSims[i++] = weatherSim;
-
-                    if (regX == hereRegX && regZ == hereRegZ)
-                    {
-                        hereMapRegion = weatherSim.MapRegion;
-                    }
                 }
             }
         }
@@ -207,7 +198,6 @@ namespace Vintagestory.GameContent
         public float lerpRainCloudOverlay;
         public float lerpRainOverlay;
         BlockPos tmpPos = new BlockPos(API.Config.Dimensions.NormalWorld);
-        IMapRegion hereMapRegion;
 
         public void LoadLerp(Vec3d pos, bool useArgValues, float lerpRainCloudOverlay = 0, float lerpRainOverlay = 0, float dt = 1)
         {
@@ -218,6 +208,10 @@ namespace Vintagestory.GameContent
 
             LerpTopBot = GameMath.Smootherstep(regionRelX + 0.5);
             LerpLeftRight = GameMath.Smootherstep(regionRelZ + 0.5);
+
+            int dx = regionRelX >= 0 ? 1 : 0;
+            int dz = regionRelZ >= 0 ? 1 : 0;
+            IMapRegion hereMapRegion = AdjacentSims[dx * 2 + dz].MapRegion;
 
             rainOverlayData = ws.rainOverlayPattern;
             rainSnapData = ws.rainOverlaySnap;

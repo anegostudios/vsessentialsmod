@@ -173,7 +173,7 @@ namespace Vintagestory.ServerMods.NoObf
             item.Dimensions = this.Size ?? CollectibleObject.DefaultSize;
             item.MiningSpeed = this.MiningSpeed;
             item.AttackRange = this.AttackRange;
-            item.StorageFlags = (EnumItemStorageFlags)this.StorageFlags;
+            item.StorageFlags = this.StorageFlags;
             item.RenderAlphaTest = this.RenderAlphaTest;
             item.HeldTpHitAnimation = this.HeldTpHitAnimation;
             item.HeldTpHitCombo = this.HeldTpHitCombo;

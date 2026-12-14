@@ -544,7 +544,8 @@ namespace Vintagestory.GameContent
             {
                 damageParticlePosition = new(hitPosition.X, hitPosition.Y, hitPosition.Z);
             }
-            float damage = stack?.Collectible.GetAttackPower(stack) ?? 0.5f;
+            float damage = IHeldAttackDamageModes.GetCommittedAttackPower(stack, damageModeType)
+                ?? stack?.Collectible.GetAttackPower(stack) ?? 0.5f;
             damage *= attacker.Stats.GetBlended("meleeWeaponsDamage");
 
             if (target.Properties.Attributes?["isMechanical"].AsBool() == true)

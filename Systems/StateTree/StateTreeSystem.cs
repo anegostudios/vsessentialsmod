@@ -22,7 +22,7 @@ public class StateTreeSystem : ModSystem
     [RegistersAssetTypes]
     public static AssetCollection<IStateTreeAsset> RegisterAssetTypes()
     {
-        return AssetRegistry.RegisterCollection<IStateTreeAsset>()
+        return AssetRegistry.Collection<IStateTreeAsset>()
             .RegisterVariant<StateTreeAsset>()
 
             // Senses

@@ -247,16 +247,23 @@ namespace Vintagestory.GameContent
                     anyOverlay = true;
                     handling = EnumHandling.PreventSubsequent;
 
-                    // Unlike alternates, baked variants use an index matching the total number of textures
-                    AssetLocation baseName = variant == 0 ? texture.Baked.BakedName : texture.Baked.BakedVariants[variant].BakedName;
-                    CompositeTexture blended = new CompositeTexture(baseName);
+                    CompositeTexture blended = variant == 0 ? texture.CloneWithoutAlternates() : texture.Alternates[variant - 1].CloneWithoutAlternates();
                     if (replaceBaseTexture)
                     {
                         blended = new CompositeTexture(textureOverlays[0].Base);
                         blended.Alpha = textureOverlays[0].Alpha;
+                        blended.ColorShift = textureOverlays[0].ColorShift;
                         textureOverlays.RemoveAt(0);
+                        blended.BlendedOverlays = textureOverlays.ToArray();
                     }
-                    blended.BlendedOverlays = textureOverlays.ToArray();
+                    else if (blended.BlendedOverlays == null)
+                    {
+                        blended.BlendedOverlays = textureOverlays.ToArray();
+                    }
+                    else
+                    {
+                        blended.BlendedOverlays = blended.BlendedOverlays.Concat(textureOverlays).ToArray();
+                    }
                     if (capi.EntityTextureAtlas.InsertTextureOrAddReference(blended, out int subId, out _))
                     {
                         mapping[material] = subId;
@@ -289,6 +296,32 @@ namespace Vintagestory.GameContent
                     capi.EntityTextureAtlas.ReleaseTextureReference(textureName);
                 }
                 AllocatedTextureBakedNames = null;
+            }
+        }
+
+        public override void GetInfoText(StringBuilder infotext)
+        {
+            if (entity.Api is ICoreClientAPI capi && capi.Settings.Bool["extendedDebugInfo"] == true)
+            {
+                IDictionary<string, CompositeTexture> textures = entity.Properties.Client.Textures;
+                foreach (string material in textures.Keys)
+                {
+                    bool replaceBaseTexture = false;
+                    List<BlendedOverlayTexture>? textureOverlays = null;
+                    foreach (IGeneInterpreter interpreter in AllInterpreters)
+                    {
+                        interpreter.GatherTextureOverlays(Genome, entity.WatchedAttributes, ref textureOverlays, material, ref replaceBaseTexture);
+                    }
+
+                    if (textureOverlays == null || textureOverlays.Count == 0) continue;
+
+                    infotext.AppendLine("<font color=\"#bbb\">Texture overlays for " + material);
+                    foreach (BlendedOverlayTexture overlay in textureOverlays)
+                    {
+                        infotext.AppendLine(overlay.ToString());
+                    }
+                    infotext.AppendLine("</font>");
+                }
             }
         }
 

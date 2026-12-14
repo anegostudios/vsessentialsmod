@@ -91,6 +91,7 @@ public class EntityBehaviorEntityStateTags : EntityBehavior
 
     protected static TagSetFast TagMaskInitialUpdate;
     protected static TagSetFast TagMaskAgentInitialUpdate;
+    protected static TagSetFast TagMaskProjectileInitialUpdate;
 
 
     // Checked collectible tags, filled in GetTagsIds() in Initialize()
@@ -123,9 +124,11 @@ public class EntityBehaviorEntityStateTags : EntityBehavior
         api.EntityTagRegistry.TryCreateTagSetAndLogIssues(out TagArmed, "state-armed");
         api.EntityTagRegistry.TryCreateTagSetAndLogIssues(out TagArmedMelee, "state-armed-melee");
         api.EntityTagRegistry.TryCreateTagSetAndLogIssues(out TagArmedRanged, "state-armed-ranged");
+        api.EntityTagRegistry.TryCreateTagSetAndLogIssues(out TagHoldingOpenFire, "state-armed-fire");
 
         TagMaskInitialUpdate = ~(TagSwimming | TagFeetInLiquid | TagOnGround | TagAlive);
         TagMaskAgentInitialUpdate = ~(TagMoving | TagAiming | TagFlying | TagSneaking | TagSprinting);
+        TagMaskProjectileInitialUpdate = ~TagMoving;
 
         // These are pre-registered, otherwise we would need to RegisterAndCreate here
         api.CollectibleTagRegistry.TryCreateTagSetAndLogIssues(out CollectibleTagWeapon, "weapon");
@@ -143,6 +146,10 @@ public class EntityBehaviorEntityStateTags : EntityBehavior
             EntityAgentTagsInitialUpdate(entityAgent, ref tags);
             EntityAgentHandItemsTagsInitialUpdate(entityAgent, ref tags);
         }
+        else if (entity.GetInterface<IProjectile>() is IProjectile entityProjectile)
+        {
+            IProjectileTagsInitialUpdate(entityProjectile, ref tags);
+        }
     }
 
     protected virtual void TagsUpdate(ref TagSetFast tags)
@@ -153,6 +160,10 @@ public class EntityBehaviorEntityStateTags : EntityBehavior
         {
             EntityAgentTagsUpdate(entityAgent, ref tags);
             EntityAgentHandItemsTagsUpdate(entityAgent, ref tags);
+        }
+        else if (entity.GetInterface<IProjectile>() is IProjectile entityProjectile)
+        {
+            IProjectileTagsUpdate(entityProjectile, ref tags);
         }
     }
 
@@ -191,6 +202,13 @@ public class EntityBehaviorEntityStateTags : EntityBehavior
         InitializeTag(ref tags, ArmedMelee, TagArmedMelee);
         InitializeTag(ref tags, ArmedRanged, TagArmedRanged);
         InitializeTag(ref tags, HoldingOpenFire, TagHoldingOpenFire);
+    }
+
+    protected virtual void IProjectileTagsInitialUpdate(IProjectile entityProjectile, ref TagSetFast tags)
+    {
+        tags &= TagMaskProjectileInitialUpdate;
+
+        IProjectileTagsUpdate(entityProjectile, ref tags);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -250,5 +268,10 @@ public class EntityBehaviorEntityStateTags : EntityBehavior
             UpdateTag(ref tags, ref ArmedRanged, TagArmedRanged, CollectibleTagWeaponRanged.Overlaps(item.Tags));
             UpdateTag(ref tags, ref HoldingOpenFire, TagHoldingOpenFire, CollectibleTagHasOpenFire.Overlaps(item.Tags));
         }
+    }
+
+    protected virtual void IProjectileTagsUpdate(IProjectile entityProjectile, ref TagSetFast tags)
+    {
+        UpdateTag(ref tags, ref Moving, TagMoving, !entityProjectile.Stuck);
     }
 }

@@ -31,6 +31,17 @@ namespace Vintagestory.GameContent
     }
 
 #nullable enable
+    public interface IAttachableShapeTextures
+    {
+        /// <summary>
+        /// Unlike <see cref="IAttachableToEntity.CollectTextures"/> texture codes should not be prefixed
+        /// </summary>
+        /// <param name="stack"></param>
+        /// <param name="texturesByCode"></param>
+        void CollectTextures(ItemStack stack, out Dictionary<string, CompositeTexture>? texturesByCode);
+    }
+
+
     public interface IAttachableToEntity
     {
         bool IsAttachable(Entity toEntity, ItemStack itemStack);
@@ -38,15 +49,15 @@ namespace Vintagestory.GameContent
         /// <summary>
         /// Add textures necessary to correctly tesselate this attachable. Be aware, if you put stuff in intoDict, you must prefix it correctly
         /// </summary>
-        /// <param name="stack"></param>
-        /// <param name="shape"></param>
-        /// <param name="texturePrefixCode"></param>
-        /// <param name="intoDict"></param>
         void CollectTextures(ItemStack stack, Shape shape, string texturePrefixCode, Dictionary<string, CompositeTexture> intoDict);
         string? GetCategoryCode(ItemStack stack);
-        CompositeShape? GetAttachedShape(ItemStack stack, Entity onentity, string slotCode);
+        CompositeShape? GetAttachedShape(ItemStack stack, Entity? onentity, string slotCode);
         string[]? GetDisableElements(ItemStack stack);
         string[]? GetKeepElements(ItemStack stack);
+
+        /// <summary>
+        /// Not a texture prefix code, but prefix used for shape elements and texture codes when shape is attached to another shape
+        /// </summary>
         string? GetTexturePrefixCode(ItemStack stack);
 
         int RequiresBehindSlots { get; set; }
@@ -86,14 +97,26 @@ namespace Vintagestory.GameContent
                     gearShape.Textures[code] = texture.Baked.BakedName;
                 }
             }
+
+            if (stack.Collectible.GetCollectibleInterface<IAttachableShapeTextures>() is IAttachableShapeTextures attachableTexturesProvider)
+            {
+                attachableTexturesProvider.CollectTextures(stack, out Dictionary<string, CompositeTexture>? attachedShapeTextures);
+                if (attachedShapeTextures != null)
+                {
+                    foreach ((string code, CompositeTexture texture) in attachedShapeTextures)
+                    {
+                        intoDict[texturePrefixCode + code] = texture;
+                    }
+                }
+            }
         }
     }
 
     public interface ILayeredAttachableToEntity : IAttachableToEntity
     {
-        CompositeShape GetAttachedShape(ItemStack stack, Entity forEntity, string slotCode, string? layer);
+        CompositeShape GetAttachedShape(ItemStack stack, Entity? forEntity, string slotCode, string? layer);
 
-        IDictionary<string, CompositeTexture> GetAttachedTextures(ItemStack stack, Entity forEntity, string slotCode, string? layer);
+        IDictionary<string, CompositeTexture> GetAttachedTextures(ItemStack stack, Entity? forEntity, string slotCode, string? layer);
     }
 
 #nullable disable
@@ -368,6 +391,20 @@ namespace Vintagestory.GameContent
             }
 
             var attachedTextures = (iatta as AttributeAttachableToEntity)?.GetAttachedTextures(stack, optionalTargetEntity, slotCode);
+
+            if (stack.Collectible.GetCollectibleInterface<IAttachableShapeTextures>() is IAttachableShapeTextures attachableTexturesProvider)
+            {
+                attachableTexturesProvider.CollectTextures(stack, out Dictionary<string, CompositeTexture> attachedShapeTextures);
+                if (attachedShapeTextures != null)
+                {
+                    attachedTextures ??= new Dictionary<string, CompositeTexture>();
+                    foreach ((string textureCode, CompositeTexture texture) in attachedShapeTextures)
+                    {
+                        attachedTextures[textureCode] = texture;
+                    }
+                }
+            }
+
             if (attachedTextures != null && capi != null && intoDict != null)
             {
                 var itemAtlas = capi.ItemTextureAtlas;

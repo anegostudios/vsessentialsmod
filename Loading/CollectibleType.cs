@@ -47,8 +47,8 @@ namespace Vintagestory.ServerMods.NoObf
         /// Determines in which kind of bags the item can be stored in.
         /// </summary>
         [JsonProperty]
-        [DocumentAsJson("Optional", "1")]
-        public int StorageFlags = 1;
+        [DocumentAsJson("Optional", "General")]
+        public EnumItemStorageFlags StorageFlags = EnumItemStorageFlags.General;
 
         /// <summary>
         /// Max amount of collectible that one default inventory slot can hold.

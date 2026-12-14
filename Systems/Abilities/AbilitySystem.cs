@@ -10,7 +10,7 @@ public class AbilitySystem : ModSystem
     [RegistersAssetTypes]
     public static AssetCollection<IAbilityAsset> RegisterAssetTypes()
     {
-        return AssetRegistry.RegisterCollection<IAbilityAsset>()
+        return AssetRegistry.Collection<IAbilityAsset>()
             .RegisterVariant<AbilityAsset>()
 
             // Target selectors

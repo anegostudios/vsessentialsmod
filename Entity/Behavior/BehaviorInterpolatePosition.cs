@@ -7,7 +7,6 @@ using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
 using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
-using Vintagestory.GameContent;
 
 #nullable disable
 
@@ -313,7 +312,9 @@ public class EntityBehaviorInterpolatePosition : EntityBehavior, IRenderer
         }
 
         float speed = (queueCount * 0.2f) + 0.8f;
-        targetSpeed = GameMath.Lerp(targetSpeed, speed, dt * 4);
+        // Clamp the lerp factor: with dt > 0.25s (lag spike) an unclamped factor overshoots
+        // which can make targetSpeed (and thus dtAccum) negative or infinite -> NaN positions
+        targetSpeed = GameMath.Lerp(targetSpeed, speed, Math.Min(1f, dt * 4));
 
         // Don't set position if the player is controlling the mount.
         if (mountableSupplier != null)
@@ -353,7 +354,8 @@ public class EntityBehaviorInterpolatePosition : EntityBehavior, IRenderer
         // Only set position if not mounted.
         if (agent == null || agent.MountedOn == null)
         {
-            float delta = dtAccum / pN.interval;
+            // make sure lerp never gets a delta value outside [0, 1]
+            float delta = pN.interval > 0 ? Math.Clamp(dtAccum / pN.interval, 0, 1) : 1;
             if (wait != 0) delta = 1;
             entity.Pos.X = GameMath.Lerp(pL.x, pN.x, delta);
             entity.Pos.Y = GameMath.Lerp(pL.y, pN.y, delta);
@@ -366,9 +368,10 @@ public class EntityBehaviorInterpolatePosition : EntityBehavior, IRenderer
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static float LerpRotation(ref float current, float target, float dt)
     {
-        float pDiff = Math.Abs(GameMath.AngleRadDistance(current, target)) * dt / 0.1f;
+        var angleRadDistance = GameMath.AngleRadDistance(current, target);
+        float pDiff = Math.Abs(angleRadDistance) * Math.Clamp(dt, 0, 1) / 0.1f;
         int signY = Math.Sign(pDiff);
-        current += 0.6f * Math.Clamp(GameMath.AngleRadDistance(current, target), -signY * pDiff, signY * pDiff);
+        current += 0.6f * Math.Clamp(angleRadDistance, -signY * pDiff, signY * pDiff);
         current %= GameMath.TWOPI;
 
         return current;

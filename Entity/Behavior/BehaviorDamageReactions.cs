@@ -1,9 +1,12 @@
 using System;
 using System.Linq;
+using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
 using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
+using Vintagestory.API.Server;
+using Vintagestory.API.Util;
 
 namespace Vintagestory.GameContent;
 
@@ -21,6 +24,8 @@ public class EntityBehaviorDamageReactions : EntityBehavior
         FrontLeft
     }
 
+    const int restartHurtAnimationPacketId = 1236;
+
     string? baseHurtAnimation;
     string? baseDeathAnimation;
     string?[]? directionalHurtAnimationCodes;
@@ -29,6 +34,7 @@ public class EntityBehaviorDamageReactions : EntityBehavior
     AnimationMetaData?[]? directionalDeathAnimations;
     EnumReactionDirection? pendingDirection;
     EnumReactionDirection? fallbackDirection;
+    long lastDamageAttackerId;
     bool directionalDeathActive;
 
     public EntityBehaviorDamageReactions(Entity entity) : base(entity) { }
@@ -80,6 +86,7 @@ public class EntityBehaviorDamageReactions : EntityBehavior
         pendingDirection = damage > 0.05f && damageSource.Type != EnumDamageType.Heal && damageSource.TicksPerDuration < 2
             ? getReactionDirection(damageSource, out fallbackDirection)
             : null;
+        lastDamageAttackerId = (damageSource.SourceEntity as EntityPlayer)?.EntityId ?? 0;
     }
 
     void onEntityDeath(Entity diedEntity, DamageSource? damageSource)
@@ -133,7 +140,29 @@ public class EntityBehaviorDamageReactions : EntityBehavior
         if (hurtAnimation == null) return false;
 
         animationMeta = hurtAnimation;
+        entity.AnimManager.ResetAnimation(hurtAnimation.Animation);
+        if (entity.Api is ICoreServerAPI sapi && entity.AnimManager.ActiveAnimationsByAnimCode.TryGetValue(hurtAnimation.Animation) == hurtAnimation)
+        {
+            sapi.Network.BroadcastEntityPacket(entity.EntityId, restartHurtAnimationPacketId, SerializerUtil.ToBytes(writer =>
+            {
+                writer.Write(lastDamageAttackerId);
+                writer.Write(hurtAnimation.Code);
+            }));
+        }
         return false;
+    }
+
+    public override void OnReceivedServerPacket(int packetId, SerializedData packetData, ref EnumHandling handled)
+    {
+        if (packetId != restartHurtAnimationPacketId || !entity.Alive) return;
+
+        var reader = packetData.AsBinaryReader();
+        // Prevent a duplicate reset for the attacker
+        if (reader.ReadInt64() == ((IClientWorldAccessor)entity.World).Player.Entity.EntityId) return;
+
+        var animation = entity.Properties.Client.AnimationsByMetaCode[reader.ReadString()];
+        entity.AnimManager.ResetAnimation(animation.Animation);
+        entity.AnimManager.StartAnimation(animation);
     }
 
     bool onAnimationReceived(ref AnimationMetaData animationMeta, ref EnumHandling handling)

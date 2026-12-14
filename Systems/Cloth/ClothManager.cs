@@ -1,4 +1,3 @@
-using ProtoBuf;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -11,64 +10,27 @@ using Vintagestory.API.Util;
 
 namespace Vintagestory.GameContent
 {
-    [ProtoContract(ImplicitFields = ImplicitFields.AllPublic)]
-    public class UnregisterClothSystemPacket
-    {
-        public required int[] ClothIds;
-    }
-
-    [ProtoContract(ImplicitFields = ImplicitFields.AllPublic)]
-    public class ClothSystemPacket
-    {
-        public required ClothSystem[] ClothSystems;
-    }
-
-    [ProtoContract(ImplicitFields = ImplicitFields.AllPublic)]
-    public class ClothPointPacket
-    {
-        public int ClothId;
-        public int PointX;
-        public int PointY;
-        public required ClothPoint Point;
-    }
-
-    [ProtoContract(ImplicitFields = ImplicitFields.AllPublic)]
-    public class ClothLengthPacket
-    {
-        public int ClothId;
-        public double LengthChange;
-    }
-
     public class ClothManager : ModSystem, IRenderer
 	{
-        int nextClothId = 1;
-
-        ICoreClientAPI? capi;
-        ICoreServerAPI? sapi;
-        ICoreAPI api = null!;
-
-        Dictionary<int, ClothSystem> clothSystems = new Dictionary<int, ClothSystem>();
+        protected int nextClothId = 1;
+        protected ICoreClientAPI? capi;
+        protected ICoreServerAPI? sapi;
+        protected ICoreAPI api = null!;
+        protected Dictionary<int, ClothSystem> clothSystems = new Dictionary<int, ClothSystem>();
+        protected MeshRef? ropeMeshRef;
+        protected MeshData? updateMesh;
+        protected IShaderProgram? prog;
+        protected ILoadedSound? stretchSound;
+        protected IServerNetworkChannel? clothSystemChannel;
 
         internal ParticlePhysics partPhysics = null!;
 
         public double RenderOrder => 1;
-
         public int RenderRange => 12;
-
-
-        MeshRef? ropeMeshRef;
-        MeshData? updateMesh;
-        IShaderProgram? prog;
-        ILoadedSound? stretchSound;
-
         public float accum3s;
         public float accum100ms;
-        private IServerNetworkChannel? clothSystemChannel;
 
-        public override double ExecuteOrder()
-        {
-            return 0.4;
-        }
+        public override double ExecuteOrder() => 0.4f;
 
 
         public override void Start(ICoreAPI api)
@@ -164,7 +126,6 @@ namespace Vintagestory.GameContent
 
             return null;
         }
-
 
 
         public void OnRenderFrame(float dt, EnumRenderStage stage)
@@ -271,7 +232,7 @@ namespace Vintagestory.GameContent
             }
         }
 
-        private void tickPhysics(float dt)
+        protected void tickPhysics(float dt)
         {
             foreach (var val in clothSystems)
             {
@@ -414,6 +375,7 @@ namespace Vintagestory.GameContent
                             cs.FirstPoint.PinnedToEntity.Die(EnumDespawnReason.Removed);
                         }
                     }
+
                     UnregisterCloth(id);
                 }
             }
@@ -425,26 +387,26 @@ namespace Vintagestory.GameContent
             return true;
         }
 
-        private void Event_LeaveWorld()
+        protected void Event_LeaveWorld()
         {
             ropeMeshRef?.Dispose();
         }
 
-        private void onPointPacketClient(ClothPointPacket msg)
+        protected void onPointPacketClient(ClothPointPacket msg)
         {
             if (clothSystems.TryGetValue(msg.ClothId, out var sys)) {
                 sys.updatePoint(msg);
             }
         }
 
-        private void onLengthPacketClient(ClothLengthPacket msg)
+        protected void onLengthPacketClient(ClothLengthPacket msg)
         {
             if (clothSystems.TryGetValue(msg.ClothId, out var sys)) {
                 sys.ChangeRopeLength(msg.LengthChange);
             }
         }
 
-        private void onRegPacketClient(ClothSystemPacket msg)
+        protected void onRegPacketClient(ClothSystemPacket msg)
         {
             foreach (ClothSystem system in msg.ClothSystems)
             {
@@ -454,7 +416,7 @@ namespace Vintagestory.GameContent
             }
         }
 
-        private void onUnregPacketClient(UnregisterClothSystemPacket msg)
+        protected void onUnregPacketClient(UnregisterClothSystemPacket msg)
         {
             foreach (int clothid in msg.ClothIds)
             {
@@ -462,7 +424,7 @@ namespace Vintagestory.GameContent
             }
         }
 
-        private void Event_BlockTexturesLoaded()
+        protected void Event_BlockTexturesLoaded()
         {
             ICoreClientAPI capi = this.capi!;
 
@@ -549,7 +511,7 @@ namespace Vintagestory.GameContent
                 .EndSubCommand();
         }
 
-        private void Event_ChunkColumnLoaded(Vec2i chunkCoord, IWorldChunk[] chunks)
+        protected void Event_ChunkColumnLoaded(Vec2i chunkCoord, IWorldChunk[] chunks)
         {
             // Minor bug: When this is called, the chunk hasn't been added to the list of loaded chunks yet, so this is actually loading the previous chunk column's ropes
             if (sapi!.Server.CurrentRunPhase >= EnumServerRunPhase.RunGame)
@@ -558,7 +520,7 @@ namespace Vintagestory.GameContent
             }
         }
 
-        private void Event_ChunkColumnUnloaded(Vec3i chunkCoord)
+        protected void Event_ChunkColumnUnloaded(Vec3i chunkCoord)
         {
             if (sapi!.Server.CurrentRunPhase >= EnumServerRunPhase.Shutdown) return;
 
@@ -581,7 +543,7 @@ namespace Vintagestory.GameContent
             }
         }
 
-        private void updateActiveState()
+        protected void updateActiveState()
         {
             List<ClothSystem> cs = new List<ClothSystem>();
             foreach (var sys in clothSystems.Values)
@@ -599,7 +561,7 @@ namespace Vintagestory.GameContent
             }
         }
 
-        private void Event_PlayerJoin(IServerPlayer byPlayer)
+        protected void Event_PlayerJoin(IServerPlayer byPlayer)
         {
             if (clothSystems.Values.Count > 0)
             {
@@ -607,7 +569,7 @@ namespace Vintagestory.GameContent
             }
         }
 
-        private void Event_GameWorldSave()
+        protected void Event_GameWorldSave()
         {
             ICoreServerAPI sapi = this.sapi!;
             sapi.WorldManager.SaveGame.StoreData("nextClothId", SerializerUtil.Serialize(nextClothId));
@@ -619,7 +581,7 @@ namespace Vintagestory.GameContent
             }
         }
 
-        private void Event_SaveGameLoaded()
+        protected void Event_SaveGameLoaded()
         {
             byte[]? data = sapi!.WorldManager.SaveGame.GetData("nextClothId");
             if (data != null)
@@ -631,7 +593,7 @@ namespace Vintagestory.GameContent
         // Ropes stored by region, decided by the location of their starting point.
         // Simulation is stopped once any part of the rope is in an unloaded chunk,
         // preventing the starting point from moving to a different region after being saved.
-        private List<ClothSystem> saveRegion(Vec2i mapCoord, IMapRegion region)
+        protected List<ClothSystem> saveRegion(Vec2i mapCoord, IMapRegion region)
         {
             List<ClothSystem> systems = new List<ClothSystem>();
 
@@ -661,7 +623,7 @@ namespace Vintagestory.GameContent
             return systems;
         }
 
-        private void Event_MapRegionUnloaded(Vec2i mapCoord, IMapRegion region)
+        protected void Event_MapRegionUnloaded(Vec2i mapCoord, IMapRegion region)
         {
             // If shutting down, ropes will be saved from Event_GameWorldSave, so skip it here
             if (sapi!.Server.CurrentRunPhase >= EnumServerRunPhase.Shutdown) return;
@@ -680,7 +642,7 @@ namespace Vintagestory.GameContent
             clothSystemChannel?.BroadcastPacket(new UnregisterClothSystemPacket() { ClothIds = clothIds });
         }
 
-        private void Event_MapRegionLoaded(Vec2i mapCoord, IMapRegion region)
+        protected void Event_MapRegionLoaded(Vec2i mapCoord, IMapRegion region)
         {
             byte[]? data = region.GetModdata("clothSystems");
             
@@ -698,18 +660,19 @@ namespace Vintagestory.GameContent
             }
         }
 
-        private TextCommandResult onClothTestClearServer(TextCommandCallingArgs args)
+        protected TextCommandResult onClothTestClearServer(TextCommandCallingArgs args)
         {
             int cnt = clothSystems.Count;
             int[] clothids = clothSystems.Select(s => s.Value.ClothId).ToArray();
             if (clothids.Length > 0)
-                clothSystemChannel?.BroadcastPacket(new UnregisterClothSystemPacket()
-                    { ClothIds = clothids });
+            {
+                clothSystemChannel?.BroadcastPacket(new UnregisterClothSystemPacket() { ClothIds = clothids });
+            }
             clothSystems.Clear();
             return TextCommandResult.Success(cnt + " cloth sims removed");
         }
-        
-        private TextCommandResult onClothTestDeleteloaded(TextCommandCallingArgs args)
+
+        protected TextCommandResult onClothTestDeleteloaded(TextCommandCallingArgs args)
         {
             int cnt = 0;
             foreach (var val in sapi!.WorldManager.AllLoadedMapRegions)
@@ -744,13 +707,13 @@ namespace Vintagestory.GameContent
             clothSystems.Remove(clothId);
         }
 
-        private TextCommandResult onClothTestClear(TextCommandCallingArgs textCommandCallingArgs)
+        protected TextCommandResult onClothTestClear(TextCommandCallingArgs textCommandCallingArgs)
         {
             int cnt = clothSystems.Count;
             clothSystems.Clear();
             return TextCommandResult.Success(cnt + " cloth sims removed");
         }
-        private TextCommandResult onClothTestCloth(TextCommandCallingArgs args)
+        protected TextCommandResult onClothTestCloth(TextCommandCallingArgs args)
         {
             float xsize = 0.5f + (float)api.World.Rand.NextDouble() * 3;
             float ysize = 0.5f + (float)api.World.Rand.NextDouble() * 3;
@@ -763,7 +726,7 @@ namespace Vintagestory.GameContent
 
             return TextCommandResult.Success();
         }
-        private TextCommandResult onClothTestRope(TextCommandCallingArgs args)
+        protected TextCommandResult onClothTestRope(TextCommandCallingArgs args)
         {
             float xsize = 0.5f + (float)api.World.Rand.NextDouble() * 3;
             float zsize = 0.5f + (float)api.World.Rand.NextDouble() * 3;
@@ -779,8 +742,5 @@ namespace Vintagestory.GameContent
         }
     }
 
-    public interface IRopeRippedListener
-    {
-        void OnRopeRipped(ClothSystem cs);
-    }
+    
 }

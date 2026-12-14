@@ -609,7 +609,7 @@ namespace Vintagestory.ServerMods.NoObf
             block.RandomizeAxes = this.RandomizeAxes;
             block.RandomSizeAdjust = this.RandomSizeAdjust;
             block.CombustibleProps = this.CombustibleProps;
-            block.StorageFlags = (EnumItemStorageFlags)this.StorageFlags;
+            block.StorageFlags = this.StorageFlags;
             block.RenderAlphaTest = this.RenderAlphaTest;
             block.HeldTpHitAnimation = this.HeldTpHitAnimation;
             block.HeldRightTpIdleAnimation = this.HeldRightTpIdleAnimation;

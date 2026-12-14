@@ -111,6 +111,7 @@ namespace Vintagestory.GameContent
         public override bool OnHeldAttackCancel(float secondsPassed, ItemSlot slot, EntityAgent byEntity, BlockSelection blockSelection, EntitySelection entitySel, EnumItemUseCancelReason cancelReason, ref EnumHandling handling)
         {
             handling = EnumHandling.PreventSubsequent;
+            if (IsMeleeAttackMove) (byEntity as EntityPlayer)?.IsPerformingMeleeAttack = false;
             return false;
         }
 
@@ -119,12 +120,12 @@ namespace Vintagestory.GameContent
             handling = EnumHandling.PreventSubsequent;
             return StepAttack(slot, byEntity);
         }
-            
+
 
         public override void OnHeldAttackStop(float secondsPassed, ItemSlot slot, EntityAgent byEntity, BlockSelection blockSelection, EntitySelection entitySel, ref EnumHandling handling)
         {
             if (byEntity is EntityPlayer player && ReferenceEquals(player.HeldTpHitAwaitingStart, collObj)) player.HeldTpHitAwaitingStart = null;
-            if (IsMeleeAttackMove) (byEntity as EntityPlayer).IsPerformingMeleeAttack = false;
+            if (IsMeleeAttackMove) (byEntity as EntityPlayer)?.IsPerformingMeleeAttack = false;
         }
 
 
@@ -138,21 +139,31 @@ namespace Vintagestory.GameContent
             string anim = collObj.GetHeldTpHitAnimation(slot, byEntity);
 
             byEntity.Attributes.SetInt("didattack", 0);
-            if (IsMeleeAttackMove && startMeleeAttackMove) (byEntity as EntityPlayer).IsPerformingMeleeAttack = true;
+            if (IsMeleeAttackMove && startMeleeAttackMove) (byEntity as EntityPlayer)?.IsPerformingMeleeAttack = true;
 
-            byEntity.AnimManager.RegisterFrameCallback(new AnimFrameCallback()
+            var soundCallback = new AnimFrameCallback()
             {
                 Animation = anim,
-                Frame = getSoundAtFrame(byEntity, anim),
                 Callback = () => playStrikeSound(byEntity)
-            });
+            };
+            byEntity.AnimManager.RegisterFrameCallback(soundCallback);
+            soundCallback.Frame = getSoundAtFrame(byEntity, soundCallback.Animation);
+            if (soundCallback.Frame < 0 && soundCallback.Animation != anim)
+            {
+                soundCallback.Frame = getSoundAtFrame(byEntity, anim);
+            }
 
-            byEntity.AnimManager.RegisterFrameCallback(new AnimFrameCallback()
+            var damageCallback = new AnimFrameCallback()
             {
                 Animation = anim,
-                Frame = getHitDamageAtFrame(byEntity, anim),
                 Callback = () => hitEntity(byEntity)
-            });
+            };
+            byEntity.AnimManager.RegisterFrameCallback(damageCallback);
+            damageCallback.Frame = getHitDamageAtFrame(byEntity, damageCallback.Animation);
+            if (damageCallback.Frame < 0 && damageCallback.Animation != anim)
+            {
+                damageCallback.Frame = getHitDamageAtFrame(byEntity, anim);
+            }
         }
 
 

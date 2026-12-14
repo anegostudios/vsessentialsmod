@@ -1,8 +1,10 @@
-﻿using System;
+using System;
+using System.Linq;
 using System.Text;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
+using Vintagestory.API.Config;
 using Vintagestory.API.MathTools;
 
 namespace Vintagestory.GameContent
@@ -95,6 +97,36 @@ namespace Vintagestory.GameContent
                 else
                 {
                     hoverText.AppendLine(entity.GetName());
+                }
+            }
+        }
+
+        public override void OnMouseUpOnElement(MouseEvent args, GuiElementMap mapElem)
+        {
+            base.OnMouseUpOnElement(args, mapElem);
+            if (args.Handled) return;
+
+            if (args.Button == EnumMouseButton.Right)
+            {
+                Vec2f viewPos = new Vec2f();
+                mapElem.TranslateWorldPosToViewPos(entity.Pos.XYZ, ref viewPos);
+
+                double x = viewPos.X + mapElem.Bounds.renderX;
+                double y = viewPos.Y + mapElem.Bounds.renderY;
+                double dX = args.X - x;
+                double dY = args.Y - y;
+
+                var size = RuntimeEnv.GUIScale * 8;
+                if (Math.Abs(dX) < size && Math.Abs(dY) < size)
+                {
+                    if (capi.World.Player.WorldData.CurrentGameMode == EnumGameMode.Creative && capi.World.Player.Entity.Controls.ShiftKey)
+                    {
+                        var pos = entity.Pos.XYZ.AsBlockPos;
+                        capi.SendChatMessage(string.Format("/tp ={0} {1} ={2}", pos.X, pos.Y, pos.Z));
+                        mapElem.prevPlayerPos.Set(pos);
+                        mapElem.CenterMapTo(pos);
+                        args.Handled = true;
+                    }                    
                 }
             }
         }

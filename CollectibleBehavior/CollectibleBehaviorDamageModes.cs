@@ -16,6 +16,7 @@ namespace Vintagestory.GameContent
     {
         const string modeAttribute = "damageMode";
         const string modeRevisionAttribute = "damageModeRevision";
+        const string committedDamageTypeAttribute = "committedDamageType";
         const string iconCacheKey = "damageModeIcons";
 
         static readonly Dictionary<EnumDamageType, string> iconCodes = new()
@@ -58,7 +59,7 @@ namespace Vintagestory.GameContent
                 var midCombo = readCombo(aim["mid"]);
                 if (hitAnimation == null && combo == null && midCombo == null) return;
 
-                damageModes[i] = new HeldAttackDamageMode(damageType, readyAnimation, hitAnimation, combo, readCombo(aim["high"]), midCombo, readCombo(aim["low"]));
+                damageModes[i] = new HeldAttackDamageMode(damageType, entry["attackPowerMultiplier"].AsFloat(1f), readyAnimation, hitAnimation, combo, readCombo(aim["high"]), midCombo, readCombo(aim["low"]));
             }
 
             modes = damageModes;
@@ -143,6 +144,42 @@ namespace Vintagestory.GameContent
             else attributes.SetInt(modeAttribute, toolMode);
 
             if (server) slot.MarkDirty();
+        }
+
+        public override float GetAttackPower(ItemStack itemStack, float attackPower, ref EnumHandling handling)
+        {
+            var modeAttackPowerMultiplier = getAttackPowerMode(itemStack)?.AttackPowerMultiplier;
+            if (!modeAttackPowerMultiplier.HasValue) return attackPower;
+
+            handling = EnumHandling.Handled;
+            return attackPower * modeAttackPowerMultiplier.Value;
+        }
+
+        public float GetAttackPower(ItemStack stack, EnumDamageType damageType)
+        {
+            var attributes = stack.TempAttributes;
+            attributes.SetInt(committedDamageTypeAttribute, (int)damageType);
+            try
+            {
+                return collObj.GetAttackPower(stack);
+            }
+            finally
+            {
+                attributes.RemoveAttribute(committedDamageTypeAttribute);
+            }
+        }
+
+        HeldAttackDamageMode? getAttackPowerMode(ItemStack stack)
+        {
+            if (stack.TempAttributes.TryGetInt(committedDamageTypeAttribute) is not int damageType) return GetDamageMode(stack);
+            if (modes == null) return null;
+
+            foreach (var mode in modes)
+            {
+                if ((int)mode.DamageType == damageType) return mode;
+            }
+
+            return null;
         }
 
         public override EnumDamageType GetDamageType(ItemStack itemStack, EnumDamageType damageType, ref EnumHandling handling)

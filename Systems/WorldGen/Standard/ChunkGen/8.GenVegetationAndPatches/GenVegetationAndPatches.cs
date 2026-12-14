@@ -256,6 +256,8 @@ namespace Vintagestory.ServerMods
 
             BlockPatch[] patches = GetNonTreePatches(chunkX, chunkZ);
 
+            IMapChunk mc = null;
+
             var mapregion = sapi?.WorldManager.GetMapRegion((chunkX * chunksize) / regionSize, (chunkZ * chunksize) / regionSize);
             for (int i = 0; i < patches.Length; i++)
             {
@@ -299,30 +301,15 @@ namespace Vintagestory.ServerMods
                             continue;
                         }
 
-                        int firstBlockId = 0;
-                        bool found = true;
+                        if (mc == null) mc = blockAccessor.GetMapChunkAtBlockPos(tmpPos);
+                        int topRockBlockId = mc.TopRockIdMap[dz * 32 + dx];
 
-                        if (blockPatch.BlocksByRockType != null)
-                        {
-                            found = false;
-                            int dy = 1;
-                            while (dy < 5 && y - dy > 0)
-                            {
-                                string lastCodePart = blockAccessor.GetBlockBelow(tmpPos, dy, BlockLayersAccess.Solid).LastCodePart();
-                                if (RockBlockIdsByType.TryGetValue(lastCodePart, out firstBlockId)) { found = true; break; }
-                                dy++;
-                            }
-                        }
-
-                        if (found)
-                        {
-                            blockPatchRandom.SetWorldSeed(sapi.WorldManager.SeedWorldgen - subSeed + i);
-                            blockPatchRandom.InitPositionSeed(x, z);
-                            blockPatch.Generate(
-                                blockAccessor, patchIterRandom, x, y, z, firstBlockId,
-                                !preventBroadly ? null : (tx, tz) => !canGenerateAt(tx, tz, PatchesHashCode)
-                            );
-                        }
+                        blockPatchRandom.SetWorldSeed(sapi.WorldManager.SeedWorldgen - subSeed + i);
+                        blockPatchRandom.InitPositionSeed(x, z);
+                        blockPatch.Generate(
+                            blockAccessor, patchIterRandom, x, y, z, topRockBlockId,
+                            !preventBroadly ? null : (tx, tz) => !canGenerateAt(tx, tz, blockPatch.CategoryHashCode)
+                        );
                     }
                 }
             }

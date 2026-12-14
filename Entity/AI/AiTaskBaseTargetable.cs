@@ -41,12 +41,15 @@ namespace Vintagestory.GameContent
         protected string targetEntityFirstLetters = "";
 
         protected EnumCreatureHostility creatureHostility;
+
+        /// <summary> Whether the target is expected to be friendly for this specific instance of this task. </summary>
         [JsonProperty]
         protected bool friendlyTarget = false;
 
         public Entity? targetEntity;
 
-        public virtual bool AggressiveTargeting => true;
+        /// <summary> True if it would be reasonable to use this task as part of an attack. For instance, seekentity is aggressive, while fleeentity is not. </summary>
+        public virtual bool AggressiveTargeting => !friendlyTarget;
 
         public Entity? TargetEntity => targetEntity;
 
@@ -60,7 +63,7 @@ namespace Vintagestory.GameContent
         [JsonProperty]
         protected float tamingGenerations = 10f;
 
-        protected bool noEntityCodes => targetEntityCodesExact.Length == 0 && targetEntityCodesBeginsWith.Length == 0;
+        protected bool noEntityCodes => targetEntityCodesExact.Length == 0 && targetEntityCodesBeginsWith.Length == 0 && EntityTags.IsEmpty;
 
         protected EntityPartitioning partitionUtil;
         protected EntityBehaviorControlledPhysics? bhPhysics;
@@ -117,6 +120,15 @@ namespace Vintagestory.GameContent
         /// <param name="targetEntityFirstLetters"></param>
         public static void InitializeTargetCodes(string[] codes, ref string[] targetEntityCodesExact, ref string[] targetEntityCodesBeginsWith, ref string targetEntityFirstLetters)
         {
+            if (codes.Length == 0)
+            {
+                targetEntityCodesExact = [];
+                targetEntityCodesBeginsWith = [];
+                // Hackery to avoid being mistaken for a full wildcard "*" entry
+                targetEntityFirstLetters = " ";
+                return;
+            }
+
             List<string> targetEntityCodesList = new List<string>();
             List<string> beginswith = new List<string>();
 
@@ -194,6 +206,9 @@ namespace Vintagestory.GameContent
         /// </summary>
         public virtual bool IsTargetableEntityNoTagsNoAll(Entity e, float range)
         {
+            // Leave mortally wounded animals alone so the player can rescue them
+            if (!friendlyTarget && e.WatchedAttributes.GetInt("healthState") != 0) return false;
+
             if (IsTargetEntity(e.Code.Path)) return e.Alive && CanSense(e, range);
 
             return false;
@@ -204,6 +219,9 @@ namespace Vintagestory.GameContent
         /// </summary>
         public virtual bool IsTargetableEntityNoTagsAll(Entity e, float range)
         {
+            // Leave mortally wounded animals alone so the player can rescue them
+            if (!friendlyTarget && e.WatchedAttributes.GetInt("healthState") != 0) return false;
+
             return e.Alive && CanSense(e, range);
         }
 
@@ -218,9 +236,15 @@ namespace Vintagestory.GameContent
                 if (injury < minTargetInjury || injury > maxTargetInjury) return false;
             }
 
-            if (!EntityTags.IsEmpty && CheckTargetTags(e.Tags) && CheckTargetWeight(e.Properties.Weight)) return CanSense(e, range);
+            if ((!EntityTags.IsEmpty && CheckTargetTags(e.Tags) && CheckTargetWeight(e.Properties.Weight))
             // targetEntityFirstLetters.Length == 0 means target everything (there was a universal wildcard "*", for example BeeMob)
-            if (targetEntityFirstLetters.Length == 0 || IsTargetEntity(e.Code.Path)) return CanSense(e, range);
+             || targetEntityFirstLetters.Length == 0 || IsTargetEntity(e.Code.Path))
+            {
+                // Leave mortally wounded animals alone so the player can rescue them
+                if (!friendlyTarget && e.WatchedAttributes.GetInt("healthState") != 0) return false;
+
+                return CanSense(e, range);
+            }
 
             return false;
         }

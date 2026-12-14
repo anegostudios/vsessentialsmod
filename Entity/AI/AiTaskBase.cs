@@ -97,13 +97,13 @@ namespace Vintagestory.API.Common
         protected double maxcooldownHours { get => MaxCooldownHours; set => MaxCooldownHours = value; }
 
         /// <summary> Sound to play when the task is finished. Including 'sounds/' at the start is not needed. </summary>
-        protected AssetLocation? finishSound;
+        protected SoundAttributes? finishSoundAttr;
         /// <summary>
         /// Sound to play <see cref="SoundStartMs"/> milliseconds after task start,
         /// and repeat each <see cref="SoundRepeatMs"/> milliseconds if that is greater than 0.<br/>
         /// Can leave out the 'sounds/' from the start.
         /// </summary>
-        protected AssetLocation? sound;
+        protected SoundAttributes? soundAttr;
         /// <summary> Sound range of the <see cref="Sound"/> and <see cref="FinishSound"/>. </summary>
         [JsonProperty]
         protected float soundRange = 16;
@@ -268,12 +268,24 @@ namespace Vintagestory.API.Common
             JsonObject soundCfg = taskConfig["sound"];
             if (soundCfg.Exists)
             {
-                sound = AssetLocation.Create(soundCfg.AsString(), entity.Code.Domain).WithPathPrefixOnce("sounds/");
+                soundAttr = new SoundAttributes()
+                {
+                    Location = AssetLocation.Create(soundCfg.AsString(), entity.Code.Domain).WithPathPrefixOnce("sounds/"),
+                    Range = soundRange,
+                    Pitch = INatFloat.Var25Random,
+                    Type = EnumSoundType.Entity
+                };
             }
             JsonObject finishSoundCfg = taskConfig["finishSound"];
             if (finishSoundCfg.Exists)
             {
-                finishSound = AssetLocation.Create(finishSoundCfg.AsString(), entity.Code.Domain).WithPathPrefixOnce("sounds/");
+                finishSoundAttr = new SoundAttributes()
+                {
+                    Location = AssetLocation.Create(finishSoundCfg.AsString(), entity.Code.Domain).WithPathPrefixOnce("sounds/"),
+                    Range = soundRange,
+                    Pitch = INatFloat.Var25Random,
+                    Type = EnumSoundType.Entity
+                };
             }
 
             string? taskCode = taskConfig["code"].AsString();
@@ -395,17 +407,17 @@ namespace Vintagestory.API.Common
                 entity.AnimManager.StartAnimation(animMeta);
             }
 
-            if (sound != null && entity.World.Rand.NextDouble() <= soundChance)
+            if (soundAttr != null && entity.World.Rand.NextDouble() <= soundChance)
             {
                 if (soundStartMs > 0)
                 {
                     entity.World.RegisterCallback((dt) => {
-                        entity.World.PlaySoundAt(sound, entity.Pos.X, entity.Pos.InternalY, entity.Pos.Z, null, true, soundRange);
+                        entity.World.PlaySoundAt((SoundAttributes)soundAttr, entity);
                         lastSoundTotalMs = entity.World.ElapsedMilliseconds;
                     }, soundStartMs);
                 } else
                 {
-                    entity.World.PlaySoundAt(sound, entity.Pos.X, entity.Pos.InternalY, entity.Pos.Z, null, true, soundRange);
+                    entity.World.PlaySoundAt((SoundAttributes)soundAttr, entity);
                     lastSoundTotalMs = entity.World.ElapsedMilliseconds;
                 }
 
@@ -423,9 +435,9 @@ namespace Vintagestory.API.Common
 
         public virtual bool ContinueExecute(float dt)
         {
-            if (sound != null && soundRepeatMs > 0 && entity.World.ElapsedMilliseconds > lastSoundTotalMs + soundRepeatMs)
+            if (soundAttr != null && soundRepeatMs > 0 && entity.World.ElapsedMilliseconds > lastSoundTotalMs + soundRepeatMs)
             {
-                entity.World.PlaySoundAt(sound, entity.Pos.X, entity.Pos.InternalY, entity.Pos.Z, null, true, soundRange);
+                entity.World.PlaySoundAt((SoundAttributes)soundAttr, entity);
                 lastSoundTotalMs = entity.World.ElapsedMilliseconds;
             }
 
@@ -445,9 +457,9 @@ namespace Vintagestory.API.Common
                 entity.AnimManager.StopAnimation(animMeta.Animation);
             }
 
-            if (finishSound != null)
+            if (finishSoundAttr != null)
             {
-                entity.World.PlaySoundAt(finishSound, entity.Pos.X, entity.Pos.InternalY, entity.Pos.Z, null, true, soundRange);
+                entity.World.PlaySoundAt((SoundAttributes)finishSoundAttr, entity);
             }
 
             if (!tagsAppliedOnStart.IsEmpty)

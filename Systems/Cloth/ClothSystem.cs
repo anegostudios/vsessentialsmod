@@ -10,20 +10,6 @@ using Vintagestory.API.MathTools;
 
 namespace Vintagestory.GameContent
 {
-    [ProtoContract]
-    public enum EnumClothType
-    {
-        Rope,
-        Cloth
-    }
-
-    [ProtoContract]
-    public class PointList
-    {
-        [ProtoMember(1)]
-        public List<ClothPoint> Points = new List<ClothPoint>();
-    }
-
     // These values are serialized, but not automatically synced.
     // So if you change one on the server, either do it right away on a new cloth system
     // before the client knows about it, or send an update packet.

@@ -268,7 +268,7 @@ namespace Vintagestory.ServerMods.NoObf
                     if (Placement == EnumBlockPatchPlacement.UnderWater || Placement == EnumBlockPatchPlacement.UnderSeaWater)
                     {
                         // ensure top most block is not solid (can be if a larger structure generates over ponds)
-                        tempPos.Set(pos.X, pos.Y - 2, pos.Z);
+                        tempPos.Set(pos.X, pos.Y - 1, pos.Z);
                         var topBlock = blockAccessor.GetBlock(tempPos, BlockLayersAccess.Fluid);
                         if (!topBlock.IsLiquid()) continue;
 

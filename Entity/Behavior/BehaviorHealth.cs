@@ -260,11 +260,8 @@ public class EntityBehaviorHealth : EntityBehavior
             Health = attributes["currenthealth"].AsFloat(BaseMaxHealth);
             PreviousHealth = Health;
             MarkDirty();
-            return;
         }
-
-        float baseMaxHealth = entityHealthTree.GetFloat("basemaxhealth");
-        if (baseMaxHealth == 0)
+        else if (entityHealthTree.GetFloat("basemaxhealth") == 0)
         {
             BaseMaxHealth = attributes["maxhealth"].AsFloat(20);
             MarkDirty();

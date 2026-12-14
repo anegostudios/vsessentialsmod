@@ -118,11 +118,11 @@ namespace Vintagestory.GameContent
             return bagstack.ItemAttributes["backpack"]["slotBgColor"].AsString(null);
         }
 
-        public const int defaultFlags = (int)(EnumItemStorageFlags.General | EnumItemStorageFlags.Agriculture | EnumItemStorageFlags.Alchemy | EnumItemStorageFlags.Jewellery | EnumItemStorageFlags.Metallurgy | EnumItemStorageFlags.Outfit);
+        public const EnumItemStorageFlags defaultFlags = EnumItemStorageFlags.General | EnumItemStorageFlags.Agriculture | EnumItemStorageFlags.Alchemy | EnumItemStorageFlags.Jewellery | EnumItemStorageFlags.Metallurgy | EnumItemStorageFlags.Outfit | EnumItemStorageFlags.Herbalism;
 
         public virtual EnumItemStorageFlags GetStorageFlags(ItemStack bagstack)
         {
-            return (EnumItemStorageFlags)bagstack.ItemAttributes["backpack"]["storageFlags"].AsInt(defaultFlags);
+            return bagstack.ItemAttributes["backpack"]["storageFlags"].AsObject(defaultFlags);
         }
 
         public virtual TagSet GetStorageTags(ItemStack bagStack)

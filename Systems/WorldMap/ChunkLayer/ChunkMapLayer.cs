@@ -503,6 +503,30 @@ namespace Vintagestory.GameContent
             return block.BlockMaterial == EnumBlockMaterial.Water || (block.BlockMaterial == EnumBlockMaterial.Ice && block.Code.Path != "glacierice");
         }
 
+        private int getTerrainHeight(IMapChunk mapChunk, int chunkX, int chunkZ, int lx, int lz, IWorldChunk[] column = null)
+        {
+            if (mapChunk == null) return -1;
+
+            int y = mapChunk.RainHeightMap[lz * chunksize + lx];
+            while (y > 0)
+            {
+                int cy = y / chunksize;
+                if (cy > capi.World.MapSizeY / chunksize) return -1;
+                IWorldChunk chunk = column == null ? capi.World.BlockAccessor.GetChunk(chunkX, cy, chunkZ) : column[cy];
+                if (chunk == null) return -1;
+
+                int blockId = chunk.UnpackAndReadBlock(MapUtil.Index3d(lx, y % chunksize, lz, chunksize, chunksize), BlockLayersAccess.FluidOrSolid);
+                Block block = api.World.Blocks[blockId];
+                
+                if (block.BlockMaterial != EnumBlockMaterial.Snow || block.DrawType < EnumDrawType.BlockLayer_1 || block.DrawType > EnumDrawType.BlockLayer_7) return y;
+                y--;
+            }
+
+            return -1;
+        }
+
+        [ThreadStatic]
+        static int[] terrainHeightMapReusable;
         [ThreadStatic]
         static byte[] shadowMapReusable;
         [ThreadStatic]
@@ -526,6 +550,25 @@ namespace Vintagestory.GameContent
             IMapChunk chunkNeibW = capi.World.BlockAccessor.GetMapChunk(chunkPos.X - 1, chunkPos.Y);
             IMapChunk chunkNeibN = capi.World.BlockAccessor.GetMapChunk(chunkPos.X, chunkPos.Y - 1);
 
+            // Include the north and west border so shading uses the same surface on both sides of a chunk boundary
+            int heightMapSize = chunksize + 1;
+            terrainHeightMapReusable ??= new int[heightMapSize * heightMapSize];
+            int[] terrainHeightMap = terrainHeightMapReusable;
+            for (int lz = -1; lz < chunksize; lz++)
+            {
+                for (int lx = -1; lx < chunksize; lx++)
+                {
+                    IMapChunk mapChunk = lx < 0 ? (lz < 0 ? chunkNeibNW : chunkNeibW) : (lz < 0 ? chunkNeibN : mc);
+                    terrainHeightMap[(lz + 1) * heightMapSize + lx + 1] = getTerrainHeight(
+                        mapChunk,
+                        chunkPos.X - (lx < 0 ? 1 : 0),
+                        chunkPos.Y - (lz < 0 ? 1 : 0),
+                        GameMath.Mod(lx, chunksize),
+                        GameMath.Mod(lz, chunksize), lx >= 0 && lz >= 0 ? chunksTmp : null
+                    );
+                }
+            }
+
             shadowMapReusable ??= new byte[tintedImage.Length];
             byte[] shadowMap = shadowMapReusable;
             for (int i = 0; i < shadowMap.Length; i += 4)
@@ -538,51 +581,23 @@ namespace Vintagestory.GameContent
 
             for (int i = 0; i < tintedImage.Length; i++)
             {
-                int y = mc.RainHeightMap[i];
-                int cy = y / chunksize;
-                if (cy >= chunksTmp.Length) continue;
-
                 MapUtil.PosInt2d(i, chunksize, localpos);
                 int lx = localpos.X;
                 int lz = localpos.Y;
+                int heightIndex = (lz + 1) * heightMapSize + lx + 1;
+                int terrainY = terrainHeightMap[heightIndex];
+                if (terrainY < 0) continue;
+
+                int y = colorAccurate ? mc.RainHeightMap[i] : terrainY;
+                int cy = y / chunksize;
 
                 float b = 1;
-                int leftTop, rightTop, leftBot;
-
-                IMapChunk leftTopMapChunk = mc;
-                IMapChunk rightTopMapChunk = mc;
-                IMapChunk leftBotMapChunk = mc;
-
-                int topX = lx - 1;
-                int botX = lx;
-                int leftZ = lz - 1;
-                int rightZ = lz;
-
-                if (topX < 0 && leftZ < 0)
-                {
-                    leftTopMapChunk = chunkNeibNW;
-                    rightTopMapChunk = chunkNeibW;
-                    leftBotMapChunk = chunkNeibN;
-                } else
-                {
-                    if (topX < 0)
-                    {
-                        leftTopMapChunk = chunkNeibW;
-                        rightTopMapChunk = chunkNeibW;
-                    }
-                    if (leftZ < 0)
-                    {
-                        leftTopMapChunk = chunkNeibN;
-                        leftBotMapChunk = chunkNeibN;
-                    }
-                }
-
-                topX = GameMath.Mod(topX, chunksize);
-                leftZ = GameMath.Mod(leftZ, chunksize);
-
-                leftTop = leftTopMapChunk == null ? 0 : (y - leftTopMapChunk.RainHeightMap[leftZ * chunksize + topX]);
-                rightTop = rightTopMapChunk == null ? 0 : (y - rightTopMapChunk.RainHeightMap[rightZ * chunksize + topX]);
-                leftBot = leftBotMapChunk == null ? 0 : (y - leftBotMapChunk.RainHeightMap[leftZ * chunksize + botX]);
+                int leftTopY = terrainHeightMap[heightIndex - heightMapSize - 1];
+                int rightTopY = terrainHeightMap[heightIndex - 1];
+                int leftBotY = terrainHeightMap[heightIndex - heightMapSize];
+                int leftTop = leftTopY < 0 ? 0 : terrainY - leftTopY;
+                int rightTop = rightTopY < 0 ? 0 : terrainY - rightTopY;
+                int leftBot = leftBotY < 0 ? 0 : terrainY - leftBotY;
 
                 float slopedir = (Math.Sign(leftTop) + Math.Sign(rightTop) + Math.Sign(leftBot));
                 float steepness = Math.Max(Math.Max(Math.Abs(leftTop), Math.Abs(rightTop)), Math.Abs(leftBot));
@@ -593,13 +608,6 @@ namespace Vintagestory.GameContent
                 if (slopedir > 0) b = 1.08f + Math.Min(0.5f, steepness / 10f) / 1.25f;
                 if (slopedir < 0) b = 0.92f - Math.Min(0.5f, steepness / 10f) / 1.25f;
 
-                if (block.BlockMaterial == EnumBlockMaterial.Snow && !colorAccurate)
-                {
-                    y--;
-                    cy = y / chunksize;
-                    blockId = chunksTmp[cy].UnpackAndReadBlock(MapUtil.Index3d(localpos.X, y % chunksize, localpos.Y, chunksize, chunksize), BlockLayersAccess.FluidOrSolid);
-                    block = api.World.Blocks[blockId];
-                }
                 tmpPos.Set(chunksize * chunkPos.X + localpos.X, y, chunksize * chunkPos.Y + localpos.Y);
 
                 if (colorAccurate)
