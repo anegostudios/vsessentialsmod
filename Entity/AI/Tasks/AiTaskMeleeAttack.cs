@@ -100,12 +100,22 @@ namespace Vintagestory.GameContent
             {
 
                 Vec3d pos = entity.Pos.XYZ.Add(0, entity.SelectionBox.Y2 / 2, 0).Ahead(entity.SelectionBox.XSize / 2, 0, entity.Pos.Yaw);
-
-                targetEntity = partitionUtil.GetNearestEntity(pos, searchRange * fearReductionFactor, (e) =>
-                {
-                    if (fullyTamed && (isNonAttackingPlayer(e) || entity.ToleratesDamageFrom(attackedByEntity))) return false;
-                    return IsTargetableEntity(e, 15) && hasDirectContact(e, minDist, minVerDist);
-                }, SearchType);
+                
+                Entity[] entities = entity.World.GetEntitiesAround(pos,minDist,minVerDist);
+                
+                Entity nearest = null;
+                foreach(Entity e in entities){
+                    if (e==entity){continue;}
+                    if (fullyTamed && (isNonAttackingPlayer(e) || entity.ToleratesDamageFrom(attackedByEntity))){continue;}
+                    if (!IsTargetableEntity(e, 15)){continue;}
+                    
+                    if(nearest==null){
+                        nearest=e;
+                    }else if(nearest.Pos.DistanceTo(entity.Pos)>e.Pos.DistanceTo(entity.Pos)){
+                        nearest=e;
+                    }
+                }
+                targetEntity=nearest;
             }
 
             lastCheckOrAttackMs = entity.World.ElapsedMilliseconds;
