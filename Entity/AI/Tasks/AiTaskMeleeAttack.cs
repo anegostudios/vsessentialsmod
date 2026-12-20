@@ -107,7 +107,7 @@ namespace Vintagestory.GameContent
                 foreach(Entity e in entities){
                     if (e==entity){continue;}
                     if (fullyTamed && (isNonAttackingPlayer(e) || entity.ToleratesDamageFrom(attackedByEntity))){continue;}
-                    if (!IsTargetableEntity(e, 15)){continue;}
+                    if (!IsTargetableEntity(e, 15) && !hasDirectContact(e,minDist,minVerDist)){continue;}
                     
                     if(nearest==null){
                         nearest=e;
@@ -115,6 +115,11 @@ namespace Vintagestory.GameContent
                         nearest=e;
                     }
                 }
+                
+                if(nearest!=null && !hasDirectContact(nearest,minDist,minVerDist)){
+                    return false;
+                }
+                
                 targetEntity=nearest;
             }
 
