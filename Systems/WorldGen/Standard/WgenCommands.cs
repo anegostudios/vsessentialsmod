@@ -1,8 +1,8 @@
 using Cairo;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
-using System.Text;
 using SkiaSharp;
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
@@ -11,26 +11,26 @@ using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
 using Vintagestory.API.Server;
 using Vintagestory.API.Util;
-using Vintagestory.Datastructures;
 using Vintagestory.ServerMods.NoObf;
 
 #nullable disable
 
 namespace Vintagestory.ServerMods
 {
-    static class RandomExtensions
+    public class PregenState
     {
-        public static void Shuffle<T>(this Random rng, T[] array)
-        {
-            int n = array.Length;
-            while (n > 1)
-            {
-                int k = rng.Next(n--);
-                T temp = array[n];
-                array[n] = array[k];
-                array[k] = temp;
-            }
-        }
+        public Caller Caller;
+        public List<Vec2i> Coords;
+        public int NextIndex;
+        /// <summary>
+        /// index2d -> (coord, time of the last request, index in Coords)
+        /// </summary>
+        public readonly Dictionary<long, (Vec2i Coord, long RequestedMs, int Order)> Pending = new Dictionary<long, (Vec2i, long, int)>();
+        public int Completed;
+        public long ListenerId;
+        public long StartMs;
+        public long LastMessageMs;
+        public int CompletedAtLastMessage;
     }
 
     public class WgenCommands : ModSystem
@@ -44,7 +44,18 @@ namespace Vintagestory.ServerMods
         private int _chunksize;
         private WorldGenStructuresConfig _scfg;
         private WorldGenVillageConfig _vcfg;
-        private int _regionChunkSize;
+        private int regionChunkSize;
+
+        /// <summary>
+        /// How many of pregen columns we keep requested at once, so the worldgen threads never run dry
+        /// </summary>
+        private int PregenBatchSize = 128;
+        /// <summary>
+        /// Do not add more pregen requests while the generating queue has this many requests
+        /// </summary>
+        private int PregenMaxQueueSize = 1000;
+
+        private PregenState pregenState;
 
         public override bool ShouldLoad(EnumAppSide side)
         {
@@ -102,7 +113,7 @@ namespace Vintagestory.ServerMods
         private void InitWorldGen()
         {
             _chunksize = GlobalConstants.ChunkSize;
-            _regionChunkSize = api.WorldManager.RegionSize / _chunksize;
+            regionChunkSize = api.WorldManager.RegionSize / _chunksize;
 
             _scfg = genStructures.scfg;
             _vcfg = genStructures.vcfg;
@@ -167,6 +178,15 @@ namespace Vintagestory.ServerMods
                     .WithAdditionalInformation("If run from the server console it will use the world center as a reference point.")
                     .WithArgs(parsers.OptionalInt("chunk_range", 2))
                     .HandleWith(OnCmdPregen)
+                .EndSubCommand()
+                    .BeginSubCommand("pregenstop")
+                    .WithDescription("Stop a running /wgen pregen.")
+                    .HandleWith(OnCmdPregenStop)
+                .EndSubCommand()
+                .BeginSubCommand("pregenparam")
+                    .WithDescription("Sets pregen parameters.\nbatchSize: How many chunk columns to add to the queue per 200ms tick.\nmaxQueueSize: Will not add more chunks to the queue if the engines queue is above this size.")
+                    .WithArgs(parsers.Int("batchSize"), parsers.Int("maxQueueSize"))
+                    .HandleWith(OnCmdPregenParam)
                 .EndSubCommand()
                 .BeginSubCommand("delrock")
                     .WithDescription("Delete all rocks in specified chunk range around the player. Good for testing ore generation.")
@@ -657,7 +677,7 @@ namespace Vintagestory.ServerMods
                 chunkMidX = (int)aroundPlayer.Entity.Pos.X / GlobalConstants.ChunkSize;
                 chunkMidZ = (int)aroundPlayer.Entity.Pos.Z / GlobalConstants.ChunkSize;
             }
-            int regionChunkSize = api.WorldManager.RegionSize / GlobalConstants.ChunkSize;
+
             for (int x = -range; x <= range; x++)
             {
                 for (int z = -range; z <= range; z++)
@@ -686,7 +706,6 @@ namespace Vintagestory.ServerMods
             var coords = new List<Vec2i>();
             var regCoords = new HashSet<Vec2i>();
 
-            int regionChunkSize = api.WorldManager.RegionSize / GlobalConstants.ChunkSize;
             for (int x = xs; x <= xe; x++)
             {
                 for (int z = zs; z <= ze; z++)
@@ -1122,8 +1141,6 @@ namespace Vintagestory.ServerMods
 
             IMapRegion mapRegion = serverchunk.MapChunk.MapRegion;
             IMapChunk mapchunk = serverchunk.MapChunk;
-
-            int regionChunkSize = api.WorldManager.RegionSize / chunkSize;
 
             int lx = pos.X % chunkSize;
             int lz = pos.Z % chunkSize;
@@ -1801,77 +1818,154 @@ namespace Vintagestory.ServerMods
 
         private TextCommandResult PregenerateChunks(Caller caller, int range)
         {
-            int chunkMidX = api.WorldManager.MapSizeX / GlobalConstants.ChunkSize / 2;
-            int chunkMidZ = api.WorldManager.MapSizeX / GlobalConstants.ChunkSize / 2;
+            if (pregenState != null)
+            {
+                return TextCommandResult.Error($"A pregen is already running ({pregenState.Completed}/{pregenState.Coords.Count} columns done). Use /wgen pregenstop to stop it.");
+            }
+
+            int chunkMapSizeX = api.WorldManager.MapSizeX / GlobalConstants.ChunkSize;
+            int chunkMapSizeZ = api.WorldManager.MapSizeZ / GlobalConstants.ChunkSize;
+            int chunkMidX = chunkMapSizeX / 2;
+            int chunkMidZ = chunkMapSizeZ / 2;
 
             if (caller.Player is IServerPlayer player)
             {
                 chunkMidX = (int)player.Entity.Pos.X / GlobalConstants.ChunkSize;
                 chunkMidZ = (int)player.Entity.Pos.Z / GlobalConstants.ChunkSize;
             }
-
-            List<Vec2i> coords = new List<Vec2i>();
+            var coords = new List<Vec2i>();
+            var maxChunkX = api.World.BlockAccessor.MapSizeX / GlobalConstants.ChunkSize;
+            var maxChunkZ = api.World.BlockAccessor.MapSizeZ / GlobalConstants.ChunkSize;
 
             for (int x = -range; x <= range; x++)
             {
                 for (int z = -range; z <= range; z++)
                 {
-                    coords.Add(new Vec2i(chunkMidX + x, chunkMidZ + z));
+                    var chunkCoord = new Vec2i(chunkMidX + x, chunkMidZ + z);
+                    if (chunkCoord.X < 0 || chunkCoord.X > maxChunkX ||
+                        chunkCoord.Y < 0 || chunkCoord.Y > maxChunkZ) continue;
+                    coords.Add(chunkCoord);
                 }
             }
 
-            LoadColumnsSlow(caller, coords, 0);
-            return TextCommandResult.Success("Type /debug chunk queue to see current generating queue size");
+            long now = api.World.ElapsedMilliseconds;
+            pregenState = new PregenState
+            {
+                Caller = caller,
+                Coords = coords,
+                StartMs = now,
+                LastMessageMs = now,
+            };
+
+            api.Event.ChunkColumnLoaded += OnPregenChunkColumnLoaded;
+            pregenState.ListenerId = api.Event.RegisterGameTickListener(OnPregenTick, 200);
+
+            return TextCommandResult.Success($"Pregenerating {coords.Count} columns. Type /debug chunk queue to see current generating queue size");
         }
 
-        private void LoadColumnsSlow(Caller caller, List<Vec2i> coords, int startIndex)
+        private void OnPregenChunkColumnLoaded(Vec2i chunkCoord, IWorldChunk[] chunks)
         {
-            int qadded = 0;
-            var player = caller.Player as IServerPlayer;
-            if (api.WorldManager.CurrentGeneratingChunkCount < 10)
+            var state = pregenState;
+            if (state == null) return;
+
+            if (state.Pending.Remove(api.WorldManager.MapChunkIndex2D(chunkCoord.X, chunkCoord.Y)))
             {
-                int batchSize = 200;
+                state.Completed++;
+            }
+        }
 
-                for (int i = startIndex; i < coords.Count; i++)
-                {
-                    qadded++;
-                    startIndex++;
-                    Vec2i coord = coords[i];
-                    api.WorldManager.LoadChunkColumn(coord.X, coord.Y);
+        private void OnPregenTick(float dt)
+        {
+            var state = pregenState;
+            if (state == null) return;
+            long now = api.World.ElapsedMilliseconds;
 
-                    if (qadded > batchSize)
-                    {
-                        break;
-                    }
-                }
-                if (player == null)
+            while (state.Pending.Count < PregenBatchSize &&
+                   state.NextIndex < state.Coords.Count &&
+                   api.WorldManager.CurrentGeneratingChunkCount < PregenMaxQueueSize)
+            {
+                Vec2i coord = state.Coords[state.NextIndex++];
+
+                // Already loaded columns are not queued by the server and would never fire ChunkColumnLoaded
+                if (api.WorldManager.GetChunk(coord.X, 0, coord.Y) != null)
                 {
-                    api.Logger.Notification("Ok, added {0} columns, {1} left to add, waiting until these are done.", qadded, coords.Count - startIndex);
+                    state.Completed++;
+                    continue;
                 }
-                else
-                {
-                    player.SendMessage(caller.FromChatGroupId, string.Format("Ok, added {0} columns, {1} left to add, waiting until these are done.", qadded, coords.Count - startIndex), EnumChatType.CommandSuccess);
-                }
+
+                state.Pending[api.WorldManager.MapChunkIndex2D(coord.X, coord.Y)] = (coord, now, state.NextIndex - 1);
+                api.WorldManager.LoadChunkColumn(coord.X, coord.Y);
             }
 
-            if (startIndex < coords.Count)
+            // stop generating
+            if (state.NextIndex >= state.Coords.Count && state.Pending.Count == 0)
             {
-                api.World.RegisterCallback((dt) => LoadColumnsSlow(caller, coords, startIndex), 1000);
-            } else
+                StopPregen();
+                SendPregenMessage(state.Caller, $"Ok, {state.Coords.Count} columns generated in {(now - state.StartMs) / 1000}s!");
+                return;
+            }
+
+            // show progress update
+            if (now - state.LastMessageMs > 10_000)
             {
-                if (player == null)
-                {
-                    api.Logger.Notification("Ok, {0} columns, generated!", coords.Count);
-                }
-                else
-                {
-                    player.SendMessage(caller.FromChatGroupId, string.Format("Ok, {0} columns, generated!", coords.Count), EnumChatType.CommandSuccess);
-                }
+                float seconds = Math.Max(1, (now - state.StartMs) / 1000f);
+                float intervalSeconds = Math.Max(0.001f, (now - state.LastMessageMs) / 1000f);
+                int completedInInterval = state.Completed - state.CompletedAtLastMessage;
+                state.LastMessageMs = now;
+                state.CompletedAtLastMessage = state.Completed;
+                SendPregenMessage(state.Caller, string.Format(CultureInfo.InvariantCulture, "Pregen: {0}/{1} columns done (+{2} in {3:0.#}s, now {4:0.#} columns/s, overall {5:0.#} columns/s), {6} in flight, generating queue {7}.",
+                    state.Completed, state.Coords.Count, completedInInterval, intervalSeconds, completedInInterval / intervalSeconds, state.Completed / seconds,
+                    state.Pending.Count, api.WorldManager.CurrentGeneratingChunkCount));
+            }
+        }
+
+        private TextCommandResult OnCmdPregenParam(TextCommandCallingArgs args)
+        {
+            PregenBatchSize = (int)args.Parsers[0].GetValue();
+            PregenMaxQueueSize = (int)args.Parsers[1].GetValue();
+            return TextCommandResult.Success($"Pregen parameters: batchSize={PregenBatchSize}, maxQueueSize={PregenMaxQueueSize}");
+        }
+
+        private TextCommandResult OnCmdPregenStop(TextCommandCallingArgs args)
+        {
+            var state = pregenState;
+            if (state == null)
+            {
+                return TextCommandResult.Error("No pregen is running.");
+            }
+
+            StopPregen();
+            long seconds = (api.World.ElapsedMilliseconds - state.StartMs) / 1000;
+            return TextCommandResult.Success($"Pregen stopped after {seconds}s, {state.Completed}/{state.Coords.Count} columns done. {state.Pending.Count} already requested columns will still finish generating.");
+        }
+
+        private void StopPregen()
+        {
+            if (pregenState == null) return;
+
+            api.Event.UnregisterGameTickListener(pregenState.ListenerId);
+            api.Event.ChunkColumnLoaded -= OnPregenChunkColumnLoaded;
+            pregenState = null;
+        }
+
+        private void SendPregenMessage(Caller caller, string message)
+        {
+            if (caller.Player is IServerPlayer player)
+            {
+                player.SendMessage(caller.FromChatGroupId, message, EnumChatType.CommandSuccess);
+            }
+            else
+            {
+                api.Logger.Notification(message);
             }
         }
 
         private TextCommandResult RegenChunks(Caller caller, List<Vec2i> coords, HashSet<Vec2i> regCoords,string landform = null, bool aroundPlayer = false, bool deleteRegion = false)
         {
+            if (pregenState != null)
+            {
+                return TextCommandResult.Error($"Cannot do regen during a running pregen ({pregenState.Completed}/{pregenState.Coords.Count} columns done). Use /wgen pregenstop to stop it.");
+            }
             TextCommandResult msg;
 
             var notification = "Waiting for chunk thread to pause...";
@@ -1884,24 +1978,33 @@ namespace Vintagestory.ServerMods
                 api.Logger.Notification(notification);
             }
 
-            if (api.Server.PauseThread("chunkdbthread"))
+            try
             {
-            	// api.Assets.Reload(new AssetLocation("worldgen/")); - this does not seem to properly reload the files?
-                api.Assets.Reload(AssetCategory.worldgen);
-                var patchLoader = api.ModLoader.GetModSystem<ModJsonPatchLoader>();
-                patchLoader.ApplyPatches("worldgen/");
+                if (api.Server.PauseThread("chunkdbthread"))
+                {
+                    api.Server.FullyClearGeneratingQueue();
 
-                NoiseLandforms.LoadLandforms(api);
-                api.ModLoader.GetModSystem<GenDeposits>().reloadWorldGen();
-                api.Event.TriggerInitWorldGen();
+                    // api.Assets.Reload(new AssetLocation("worldgen/")); - this does not seem to properly reload the files?
+                    api.Assets.Reload(AssetCategory.worldgen);
+                    var patchLoader = api.ModLoader.GetModSystem<ModJsonPatchLoader>();
+                    patchLoader.ApplyPatches("worldgen/");
 
-                msg = Regen(caller, false, landform, coords, regCoords, aroundPlayer, deleteRegion);
-            } else
+                    NoiseLandforms.LoadLandforms(api);
+                    api.ModLoader.GetModSystem<GenDeposits>().reloadWorldGen();
+                    api.Event.TriggerInitWorldGen();
+
+                    msg = Regen(caller, false, landform, coords, regCoords, aroundPlayer, deleteRegion);
+                }
+                else
+                {
+                    msg = TextCommandResult.Success("Unable to regenerate chunks. Was not able to pause the chunk gen thread");
+                }
+            }
+            finally
             {
-                msg = TextCommandResult.Success("Unable to regenerate chunks. Was not able to pause the chunk gen thread");
+                api.Server.ResumeThread("chunkdbthread");
             }
 
-            api.Server.ResumeThread("chunkdbthread");
             return msg;
         }
 
@@ -1917,8 +2020,6 @@ namespace Vintagestory.ServerMods
             }
 
             var modSys = api.ModLoader.GetModSystem<ModSystemWorldGenStructures>();
-            int regionChunkSize = api.WorldManager.RegionSize / GlobalConstants.ChunkSize;
-
 
             TreeAttribute tree = null;
 

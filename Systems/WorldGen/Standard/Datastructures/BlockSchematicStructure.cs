@@ -231,14 +231,14 @@ namespace Vintagestory.ServerMods
                         {
                             data.BlockAccessor.SetBlock(0, curPos, BlockLayersAccess.Solid);
                         }
-                        int p = handler(data.BlockAccessor, curPos, block, true);
+                        int placedCnt = handler(data.BlockAccessor, curPos, block, true);
                         // if we have both, place the fluid block after we placed the solid block
                         if (fluidBlock != null && !block.Equals(fluidBlock))
                         {
                             handler(data.BlockAccessor, curPos, fluidBlock, true);
                         }
 
-                        if (p > 0)
+                        if (placedCnt > 0)
                         {
                             if (data.DisplaceWater && !block.ForFluidsLayer) data.BlockAccessor.SetBlock(0, curPos, BlockLayersAccess.Fluid);
                             else if (block.Id != 0 && !block.SideSolid.All)
@@ -260,7 +260,7 @@ namespace Vintagestory.ServerMods
                                 }
                                 highestBlockinCol = false;
                             }
-                            placed += p;
+                            placed += placedCnt;
 
                             if (!block.RainPermeable)
                             {

@@ -35,14 +35,14 @@ namespace Vintagestory.ServerMods.NoObf
         [JsonProperty]
         [DocumentAsJson("Optional", "[0, 0, 0]")]
         public byte[] LightHsv = new byte[] { 0, 0, 0 };
-        
+
         /// <summary>
         /// Alpha test value for rendering in gui, fp hand, tp hand or on the ground.
         /// </summary>
         [JsonProperty]
         [DocumentAsJson("Optional", "0.05")]
         public float RenderAlphaTest = 0.05f;
-        
+
         /// <summary>
         /// Determines in which kind of bags the item can be stored in.
         /// </summary>
@@ -129,7 +129,7 @@ namespace Vintagestory.ServerMods.NoObf
         public Dictionary<EnumBlockMaterial, float> MiningSpeed;
 
         /// <summary>
-        /// The object can mine any blocks with the same or lower tier than this. 
+        /// The object can mine any blocks with the same or lower tier than this.
         /// If this object is a weapon, this also determines the object's damage tier.
         /// </summary>
         [JsonProperty]
@@ -187,7 +187,7 @@ namespace Vintagestory.ServerMods.NoObf
         public ModelTransform GuiTransform;
 
         /// <summary>
-        /// Deprecated - Use <see cref="TpHandTransform"/> instead. 
+        /// Deprecated - Use <see cref="TpHandTransform"/> instead.
         /// Used for scaling, rotation or offseting the block when rendered in the first person mode hand.
         /// </summary>
         [JsonProperty]
@@ -273,7 +273,7 @@ namespace Vintagestory.ServerMods.NoObf
         public bool LiquidSelectable = false;
 
         /// <summary>
-        /// A list of creative tabs and variant codes for each. 
+        /// A list of creative tabs and variant codes for each.
         /// </summary>
         [JsonProperty]
         [DocumentAsJson("Recommended", "None")]
@@ -343,7 +343,7 @@ namespace Vintagestory.ServerMods.NoObf
         public string HeldRightReadyAnimation = "helditemready";
 
         /// <summary>
-        /// Deprecated. Use <see cref="HeldRightTpIdleAnimation"/> instead. 
+        /// Deprecated. Use <see cref="HeldRightTpIdleAnimation"/> instead.
         /// </summary>
         [JsonProperty("heldTpIdleAnimation")]
         [DocumentAsJson("Obsolete")]

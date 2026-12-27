@@ -81,6 +81,7 @@ namespace Vintagestory.ServerMods
 
             api.RegisterCollectibleBehaviorClass("AnimationAuthoritative", typeof(CollectibleBehaviorAnimationAuthoritative));
             api.RegisterCollectibleBehaviorClass("DamageModes", typeof(CollectibleBehaviorDamageModes));
+            api.RegisterCollectibleBehaviorClass("CloseRangeAttack", typeof(CollectibleBehaviorCloseRangeAttack));
             api.RegisterCollectibleBehaviorClass("ObbMeleeSweep", typeof(CollectibleBehaviorObbMeleeSweep));
             api.RegisterCollectibleBehaviorClass("HeldBag", typeof(CollectibleBehaviorHeldBag));
             api.RegisterCollectibleBehaviorClass("Throwable", typeof(CollectibleBehaviorThrowable));

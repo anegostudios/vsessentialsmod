@@ -81,10 +81,10 @@ namespace Vintagestory.GameContent
                     genMesh(entity);
                 }
 
-                Vec4f lightrgbs = capi.World.BlockAccessor.GetLightRGBs((int)entity.Pos.X, (int)entity.Pos.Y, (int)entity.Pos.Z);
+                Vec4f lightrgbs = capi.World.BlockAccessor.GetLightRGBs((int)entity.Pos.X, (int)entity.Pos.InternalY, (int)entity.Pos.Z);
                 prog.RgbaLightIn = lightrgbs;
 
-                curPos.Set(entity.Pos.X + entity.SelectionBox.X1, entity.Pos.Y + entity.SelectionBox.Y1, entity.Pos.Z + entity.SelectionBox.Z1);
+                curPos.Set(entity.Pos.X + entity.SelectionBox.X1, entity.Pos.InternalY + entity.SelectionBox.Y1, entity.Pos.Z + entity.SelectionBox.Z1);
 
                 float div = entity.Collided ? 4f : 1.5f;
 

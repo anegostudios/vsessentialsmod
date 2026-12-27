@@ -62,7 +62,7 @@ public class ModSystemAmbientParticles : ModSystem
 
         fireflyParticles = new SimpleParticleProperties()
         {
-            Color = ColorUtil.ToRgba(150, 150, 250, 139),
+            Color = ColorUtil.ToRgba(150, 235, 247, 67),
             ParticleModel = EnumParticleModel.Quad,
             MinSize = 0.1f,
             MaxSize = 0.1f,
@@ -72,12 +72,12 @@ public class ModSystemAmbientParticles : ModSystem
             MinVelocity = new Vec3f(-0.25f, -0.125f / 2, -0.25f),
             MinQuantity = 2,
             AddQuantity = 0,
-            LightEmission = ColorUtil.ToRgba(255, 77, 250, 139)
+            LightEmission = ColorUtil.ReverseColorBytes(ColorUtil.ToRgba(255, 235, 247, 67))
         };
 
         fireflyParticles.AddVelocity = new Vec3f(0.5f, 0.25f / 2, 0.5f);
         fireflyParticles.VertexFlags = (byte)255;
-        fireflyParticles.AddPos.Set(1, 1, 1);
+        fireflyParticles.AddPos.Set(2, 2, 2);
         fireflyParticles.AddQuantity = 8;
         fireflyParticles.addLifeLength = 1;
         fireflyParticles.OpacityEvolve = EvolvingNatFloat.create(EnumTransformFunction.CLAMPEDPOSITIVESINUS, GameMath.PI);
@@ -169,6 +169,7 @@ public class ModSystemAmbientParticles : ModSystem
         }
 
 
+        
 
         if (conds.Rainfall < 0.15 && conds.Temperature > 5)
         {
@@ -176,7 +177,9 @@ public class ModSystemAmbientParticles : ModSystem
             double noise = (fireflyrateNoise.Noise(world.Calendar.TotalDays / 3.0, 0) - 0.4f) * 4;
             float f = Math.Max(0, (float)(noise - Math.Abs(GlobalConstants.CurrentWindSpeedClient.X) * 2));
 
-            int itries = GameMath.RoundRandom(world.Rand, f * 0.01f * particleLevel);
+            bool rareSwarmMode = GameMath.MurmurHash3Mod((int)world.Calendar.TotalDays, 0, 0, 100) < 4;
+            
+            int itries = GameMath.RoundRandom(world.Rand, f * 0.01f * particleLevel * (rareSwarmMode ? 6 : 1));
 
             while (itries-- > 0)
             {
@@ -205,8 +208,8 @@ public class ModSystemAmbientParticles : ModSystem
                     if (collboxes == null || collboxes.Length == 0)
                     {
                         fireflyParticles.AddVelocity.X = 0.5f + GlobalConstants.CurrentWindSpeedClient.X;
-                        fireflyParticles.MinPos = position;
-
+                        fireflyParticles.MinPos = position.Add(-1, 0, -1);
+                        
                         manager.Spawn(fireflyParticles);
                         continue;
                     }

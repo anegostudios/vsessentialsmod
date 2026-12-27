@@ -16,7 +16,6 @@ namespace Vintagestory.GameContent
     {
         const string modeAttribute = "damageMode";
         const string modeRevisionAttribute = "damageModeRevision";
-        const string committedDamageTypeAttribute = "committedDamageType";
         const string iconCacheKey = "damageModeIcons";
 
         static readonly Dictionary<EnumDamageType, string> iconCodes = new()
@@ -51,6 +50,12 @@ namespace Vintagestory.GameContent
                 string? readyAnimation = entry["heldRightReadyAnimation"].AsString();
                 if (string.IsNullOrWhiteSpace(readyAnimation)) readyAnimation = null;
 
+                string? idleAnimation = entry["heldRightTpIdleAnimation"].AsString();
+                if (string.IsNullOrWhiteSpace(idleAnimation)) idleAnimation = null;
+
+                string? useAnimation = entry["heldTpUseAnimation"].AsString();
+                if (string.IsNullOrWhiteSpace(useAnimation)) useAnimation = null;
+
                 string? hitAnimation = entry["heldTpHitAnimation"].AsString();
                 if (string.IsNullOrWhiteSpace(hitAnimation)) hitAnimation = null;
 
@@ -59,7 +64,7 @@ namespace Vintagestory.GameContent
                 var midCombo = readCombo(aim["mid"]);
                 if (hitAnimation == null && combo == null && midCombo == null) return;
 
-                damageModes[i] = new HeldAttackDamageMode(damageType, entry["attackPowerMultiplier"].AsFloat(1f), readyAnimation, hitAnimation, combo, readCombo(aim["high"]), midCombo, readCombo(aim["low"]));
+                damageModes[i] = new HeldAttackDamageMode(damageType, entry["attackPowerMultiplier"].AsFloat(1f), readyAnimation, idleAnimation, useAnimation, hitAnimation, combo, readCombo(aim["high"]), midCombo, readCombo(aim["low"]));
             }
 
             modes = damageModes;
@@ -155,23 +160,9 @@ namespace Vintagestory.GameContent
             return attackPower * modeAttackPowerMultiplier.Value;
         }
 
-        public float GetAttackPower(ItemStack stack, EnumDamageType damageType)
-        {
-            var attributes = stack.TempAttributes;
-            attributes.SetInt(committedDamageTypeAttribute, (int)damageType);
-            try
-            {
-                return collObj.GetAttackPower(stack);
-            }
-            finally
-            {
-                attributes.RemoveAttribute(committedDamageTypeAttribute);
-            }
-        }
-
         HeldAttackDamageMode? getAttackPowerMode(ItemStack stack)
         {
-            if (stack.TempAttributes.TryGetInt(committedDamageTypeAttribute) is not int damageType) return GetDamageMode(stack);
+            if (stack.TempAttributes.TryGetInt(IHeldAttackDamageModes.CommittedDamageTypeAttribute) is not int damageType) return GetDamageMode(stack);
             if (modes == null) return null;
 
             foreach (var mode in modes)
@@ -200,6 +191,26 @@ namespace Vintagestory.GameContent
 
             handling = EnumHandling.PreventDefault;
             return readyAnimation;
+        }
+
+        public override string? GetHeldTpIdleAnimation(ItemSlot slot, Entity forEntity, EnumHand hand, ref EnumHandling handling)
+        {
+            if (hand != EnumHand.Right) return null;
+
+            var idleAnimation = GetDamageMode(slot.Itemstack!)?.HeldRightTpIdleAnimation;
+            if (idleAnimation == null) return null;
+
+            handling = EnumHandling.PreventDefault;
+            return idleAnimation;
+        }
+
+        public override string? GetHeldTpUseAnimation(ItemSlot slot, Entity forEntity, ref EnumHandling handling)
+        {
+            var useAnimation = GetDamageMode(slot.Itemstack!)?.HeldTpUseAnimation;
+            if (useAnimation == null) return null;
+
+            handling = EnumHandling.PreventDefault;
+            return useAnimation;
         }
     }
 }

@@ -41,10 +41,6 @@ namespace Vintagestory.ServerMods
             return side == EnumAppSide.Server;
         }
 
-        /// <summary>
-        ///
-        /// </summary>
-        /// <param name="api"></param>
         public override void StartServerSide(ICoreServerAPI api)
         {
             this.api = api;
@@ -144,14 +140,14 @@ namespace Vintagestory.ServerMods
             }
 
             // Look for underground airblocks and attempt to place an underground pond
-            int iMaxTries = 600;
+            int iMaxTries = 1200;
             while (iMaxTries-- > 0)
             {
                 dx = rand.NextInt(chunksize);
                 dz = rand.NextInt(chunksize);
 
-                pondYPos = (int)(rand.NextFloat() * (mc.WorldGenTerrainHeightMap[dz * chunksize + dx] - 1));
-                if (pondYPos <= 0 || pondYPos >= maxHeight) return;  //randomly exits, e.g. 1/96 of the time pondYPos will be 0
+                pondYPos = (int)(20 + rand.NextFloat() * (mc.WorldGenTerrainHeightMap[dz * chunksize + dx] - 21));
+                if (pondYPos >= maxHeight) continue;
 
                 int chunkY = pondYPos / chunksize;
                 int dy = pondYPos % chunksize;
@@ -167,7 +163,7 @@ namespace Vintagestory.ServerMods
 
                     if (blockID != 0)
                     {
-                        TryPlacePondAt(dx, pondYPos, dz, chunkX, chunkZ);
+                        TryPlacePondAt(dx, pondYPos + 1, dz, chunkX, chunkZ);
                     }
                 }
             }

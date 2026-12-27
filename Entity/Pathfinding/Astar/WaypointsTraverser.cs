@@ -446,14 +446,16 @@ namespace Vintagestory.Essentials
             {
                 desiredYaw = (float)Math.Atan2(targetVec.X, targetVec.Z);
             }
+            float yawDist = GameMath.AngleRadDistance(entity.Pos.Yaw, desiredYaw);
 
-            float nowMoveSpeed = movingSpeed;
+
+            // Slow down for turns
+            float nowMoveSpeed = movingSpeed * GlobalConstants.OverallSpeedMultiplier / Math.Max(1, Math.Abs(yawDist)*3);
 
             if (sqDistToTarget < 1)
             {
                 nowMoveSpeed = Math.Max(0.005f, movingSpeed * Math.Max(sqDistToTarget, 0.2f));
             }
-
 
             if (gaitBehavior?.NavigateUsingGaits == true)
             {
@@ -461,7 +463,6 @@ namespace Vintagestory.Essentials
                 return;
             }
 
-            float yawDist = GameMath.AngleRadDistance(entity.Pos.Yaw, desiredYaw);
             float turnSpeed = curTurnRadPerSec * dt * GlobalConstants.OverallSpeedMultiplier * movingSpeed;
             entity.Pos.Yaw += GameMath.Clamp(yawDist, -turnSpeed, turnSpeed);
             entity.Pos.Yaw = entity.Pos.Yaw % GameMath.TWOPI;
@@ -471,7 +472,7 @@ namespace Vintagestory.Essentials
             double cosYaw = Math.Cos(entity.Pos.Yaw);
             double sinYaw = Math.Sin(entity.Pos.Yaw);
             controls.WalkVector.Set(sinYaw, GameMath.Clamp(targetVec.Y, -1, 1), cosYaw);
-            controls.WalkVector.Mul(nowMoveSpeed * GlobalConstants.OverallSpeedMultiplier / Math.Max(1, Math.Abs(yawDist)*3));
+            controls.WalkVector.Mul(nowMoveSpeed);
 
             // Make it walk along the wall, but not walk into the wall, which causes it to climb
             if (entity.Properties.RotateModelOnClimb && entity.Controls.IsClimbing && entity.ClimbingIntoFace != null && entity.Alive)

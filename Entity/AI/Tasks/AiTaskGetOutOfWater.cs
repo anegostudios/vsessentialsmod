@@ -28,7 +28,7 @@ namespace Vintagestory.GameContent
         protected override void SetDefaultValues()
         {
             base.SetDefaultValues();
-            ExecutionChance = 0.04;
+            ExecutionChance = 0.2;
             WhenSwimming = true;
             moveSpeed = 0.06f;
         }
@@ -50,7 +50,8 @@ namespace Vintagestory.GameContent
             if (!PreconditionsSatisfied()) return false;
             if (rand.NextDouble() > ExecutionChance) return false;
 
-            int range = GameMath.Min(50, 30 + searchattempts*2);
+            // Diameter
+            int range = GameMath.Min(250, 30 + searchattempts*2);
 
             target.Y = entity.Pos.Y;
             int tries = 10;
@@ -67,8 +68,6 @@ namespace Vintagestory.GameContent
 
                 var fblock = blockAccessor.GetBlock(pos, BlockLayersAccess.Fluid);
                 if (fblock.IsLiquid()) continue;
-
-                var block = blockAccessor.GetBlock(pos);
 
                 if (!entity.World.CollisionTester.IsColliding(blockAccessor, entity.CollisionBox, tmpPos.Set(pos.X + 0.5, pos.Y + 0.1f, pos.Z + 0.5)))
                 {

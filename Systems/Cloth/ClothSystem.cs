@@ -329,19 +329,17 @@ namespace Vintagestory.GameContent
             }
         }
 
-
+        Vec4f lightRgba = new Vec4f();
         public int UpdateMesh(MeshData updateMesh, float dt)
         {
             var cfloats = updateMesh.CustomFloats;
             Vec3d campos = capi!.World.Player.Entity.CameraPos;
             int basep = cfloats.Count;
 
-
-            Vec4f lightRgba = new Vec4f();
-
             if (Constraints.Count > 0)
             {
-                lightRgba = api.World.BlockAccessor.GetLightRGBs(Constraints[Constraints.Count / 2].Point1.Pos.AsBlockPos);
+                var pos = Constraints[Constraints.Count / 2].Point1.Pos;
+                api.World.BlockAccessor.GetLightRGBs((int)pos.X, (int)pos.Y, (int)pos.Z, ref lightRgba);
             }
 
             for (int i = 0; i < Constraints.Count; i++)

@@ -211,29 +211,24 @@ namespace Vintagestory.ServerMods
                 int dy = (int)((index >> 20) & PosBitMask);
                 int dz = (int)((index >> 10) & PosBitMask);
 
-                var flags = new DungeonTileEdgeFlags();
-                flags.X0 = dx == 0;
-                flags.Z0 = dz == 0;
-                flags.X1 = dx == schematicMaxX;
-                flags.Z1 = dz == schematicMaxZ;
-
-                bool edge = flags.X0 || flags.X1 || flags.Z0 || flags.Z1;
-                flags.Y0 = dy == 0 && !edge;
-                flags.Y1 = dy == schematicMaxY && !edge;
-
-                flagSum.X0 |= flags.X0;
-                flagSum.Y0 |= flags.Y0;
-                flagSum.Z0 |= flags.Z0;
-                flagSum.X1 |= flags.X1;
-                flagSum.Y1 |= flags.Y1;
-                flagSum.Z1 |= flags.Z1;
-
                 var tree = ExtractDungeonPathConstraint(schematic, index, api.Logger);
+                var facing = tree != null ? BlockFacing.ALLFACES[tree.GetInt("direction")] : null;
+
+                // A side layer may only be removed if it contains at least one connector facing out of that side and nothing else.
+                // Any other block in that layer, including a connector facing a different direction, keeps the layer.
+                // A dimension of size 1 never counts as a side (removing it would leave nothing).
+                MarkSide(dx == 0 && schematicMaxX > 0, facing == BlockFacing.WEST, ref flagSum.X0, ref flagSum.X0HasBlocks);
+                MarkSide(dx == schematicMaxX && schematicMaxX > 0, facing == BlockFacing.EAST, ref flagSum.X1, ref flagSum.X1HasBlocks);
+                MarkSide(dz == 0 && schematicMaxZ > 0, facing == BlockFacing.NORTH, ref flagSum.Z0, ref flagSum.Z0HasBlocks);
+                MarkSide(dz == schematicMaxZ && schematicMaxZ > 0, facing == BlockFacing.SOUTH, ref flagSum.Z1, ref flagSum.Z1HasBlocks);
+                MarkSide(dy == 0 && schematicMaxY > 0, facing == BlockFacing.DOWN, ref flagSum.Y0, ref flagSum.Y0HasBlocks);
+                MarkSide(dy == schematicMaxY && schematicMaxY > 0, facing == BlockFacing.UP, ref flagSum.Y1, ref flagSum.Y1HasBlocks);
+
                 if (tree != null)
                 {
                     schematic.Connectors.Add(new ConnectorMetaData(
                         new FastVec3i(dx, dy, dz),
-                        BlockFacing.ALLFACES[tree.GetInt("direction")],
+                        facing,
                         BlockFacing.NORTH.Index,
                         tree.GetString("name"),
                         tree.GetString("target"),
@@ -241,6 +236,15 @@ namespace Vintagestory.ServerMods
                     ));
                 }
             }
+
+            // An outward facing connector on a side layer means that layer is meant to be removed,
+            // so any other block (or connector facing a different direction) in it is a schematic error
+            ReportInvalidSide(api, schematic, "west (x=0)", flagSum.X0, flagSum.X0HasBlocks);
+            ReportInvalidSide(api, schematic, "east (x=max)", flagSum.X1, flagSum.X1HasBlocks);
+            ReportInvalidSide(api, schematic, "north (z=0)", flagSum.Z0, flagSum.Z0HasBlocks);
+            ReportInvalidSide(api, schematic, "south (z=max)", flagSum.Z1, flagSum.Z1HasBlocks);
+            ReportInvalidSide(api, schematic, "down (y=0)", flagSum.Y0, flagSum.Y0HasBlocks);
+            ReportInvalidSide(api, schematic, "up (y=max)", flagSum.Y1, flagSum.Y1HasBlocks);
 
             // remove all pathway blocks from data
             connectorBlockIndices.Reverse();
@@ -398,6 +402,21 @@ namespace Vintagestory.ServerMods
         }
 
 
+        private static void ReportInvalidSide(ICoreAPI api, BlockSchematicStructure schematic, string side, bool hasConnector, bool hasBlocks)
+        {
+            if (hasConnector && hasBlocks)
+            {
+                api.Logger.Error($"Dungeon schematic {schematic.FromFile}: the {side} side has an outward facing connector but also contains other blocks or connectors facing a different direction. The connector layer must only contain connectors facing out of that side, so it was not removed.");
+            }
+        }
+
+        private static void MarkSide(bool onSide, bool facesSide, ref bool hasConnector, ref bool hasBlocks)
+        {
+            if (!onSide) return;
+            if (facesSide) hasConnector = true;
+            else hasBlocks = true;
+        }
+
         private static uint move(DungeonTileEdgeFlags flagSum, uint index)
         {
             int dx = (int)(index & PosBitMask);
@@ -428,8 +447,13 @@ namespace Vintagestory.ServerMods
 
         private struct DungeonTileEdgeFlags
         {
+            /// <summary>
+            /// True if this layer/side contains only connectors facing out of the side
+            /// </summary>
             public bool X0, Y0, Z0, X1, Y1, Z1;
-
+            /// <summary>
+            /// true if this layer/side contains any blocks or connectors facing a different direction
+            /// </summary>
             public bool X0HasBlocks, Y0HasBlocks, Z0HasBlocks, X1HasBlocks, Y1HasBlocks, Z1HasBlocks;
 
             public bool MoveX0 => X0 && !X0HasBlocks;

@@ -115,7 +115,7 @@ namespace Vintagestory.GameContent
             pinnedToOffset = offset;
             pinnedToPlayerUid = null;
             pinned = true;
-            Pos.Set(pinnedToBlockPos).Add(pinnedToOffset);
+            Pos.SetWithDimension(pinnedToBlockPos).Add(pinnedToOffset);
             pinnedTo = null;
             pinnedToEntityId = 0L;
             MarkDirty();
@@ -192,7 +192,7 @@ namespace Vintagestory.GameContent
                     }
 
                     EntityPos pos = pinnedTo.Pos; // This makes the physics magic equation : entity.SidedPos.Motion.Add
-                    Pos.Set(pos.X + outvec.X, pos.Y + outvec.Y, pos.Z + outvec.Z);
+                    Pos.Set(pos.X + outvec.X, pos.InternalY + outvec.Y, pos.Z + outvec.Z);
 
                     bool canpull = cs.CanPull;
                     if (!canpull) return;

@@ -171,9 +171,13 @@ namespace Vintagestory.GameContent
                 }
             }
 
-            if (block.IsLiquid() && block.LiquidLevel / 7f > eyeHeightMod1)
+            if (block.IsLiquid())
             {
-                nowHasAir = false;
+                // Water blocks visually show as 1/8 block lower than solid ground. Allow breathing in that segment, relevant mainly for small animals.
+                Block aboveblock = entity.World.BlockAccessor.GetBlockRaw((int)pos.X, (int)(pos.InternalY + 1), (int)pos.Z, BlockLayersAccess.Fluid);
+                float waterLevel = block.LiquidLevel / 8f + (aboveblock.IsLiquid() ? 9 / 8f : 0);
+
+                nowHasAir = waterLevel <= eyeHeightMod1;
             }
 
             HasAir = nowHasAir;

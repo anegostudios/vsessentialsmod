@@ -183,6 +183,8 @@ namespace Vintagestory.GameContent
                         break;
 
                     case EnumHabitat.Land:
+                        if (entity.Swimming) break;
+
                         curTarget.Y = moveDownToFloor((int)curTarget.X, curTarget.Y, (int)curTarget.Z);
                         // No floor found
                         if (curTarget.Y < 0) curTarget.W = 0;

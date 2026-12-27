@@ -29,7 +29,6 @@ namespace Vintagestory.GameContent
             LoadShader();
 
             renderAurora = capi.Settings.Bool["renderAurora"];
-            renderAurora = true;
         }
 
 

@@ -211,7 +211,7 @@ namespace Vintagestory.GameContent
                         var modes = collObj.GetCollectibleInterface<IHeldAttackDamageModes>();
                         if (modes != null &&
                             (slot?.Itemstack?.Collectible != collObj ||
-                             modes.GetDamageMode(slot.Itemstack) != null && player.GetHeldAttackDamageType(slot) == null)) return;
+                             modes.GetDamageMode(slot.Itemstack) != null && player.GetCommittedDamageModeType(slot) == null)) return;
 
                         player.HitFreezeRequestMs = HitFreezeMs;
                         world.TryAttackEntity(entitySel);

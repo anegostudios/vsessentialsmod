@@ -39,7 +39,7 @@ namespace Vintagestory.GameContent
         protected PhysicsBehaviorBase entityPhysics;
         protected IInventory gearInv;
         protected ITexPositionSource defaultTexSource;
-        protected Vec4f lightrgbs;
+        protected Vec4f lightrgbs = new Vec4f();
         protected float intoxIntensity;
         readonly HeldItemAnimator leftHeldItemAnimator = new HeldItemAnimator();
         readonly HeldItemAnimator rightHeldItemAnimator = new HeldItemAnimator();
@@ -345,13 +345,13 @@ namespace Vintagestory.GameContent
                 capi.World.FrameProfiler.Mark("esr-tesseleateshape");
             }
 
-            lightrgbs = capi.World.BlockAccessor.GetLightRGBs((int)(entity.Pos.X + entity.SelectionBox.X1 - entity.OriginSelectionBox.X1), (int)entity.Pos.InternalY, (int)(entity.Pos.Z + entity.SelectionBox.Z1 - entity.OriginSelectionBox.Z1));
-
-            if (entity.SelectionBox.Y2 > 1)
-            {
-                Vec4f lightrgbs2 = capi.World.BlockAccessor.GetLightRGBs((int)(entity.Pos.X + entity.SelectionBox.X1 - entity.OriginSelectionBox.X1), (int)entity.Pos.InternalY + 1, (int)(entity.Pos.Z + entity.SelectionBox.Z1 - entity.OriginSelectionBox.Z1));
-                if (lightrgbs2.W > lightrgbs.W) lightrgbs = lightrgbs2;
-            }
+            capi.World.BlockAccessor.GetLightestRGBs(
+                (int)(entity.Pos.X + entity.SelectionBox.X1 - entity.OriginSelectionBox.X1),
+                (int)entity.Pos.InternalY,
+                (int)(entity.Pos.Z + entity.SelectionBox.Z1 - entity.OriginSelectionBox.Z1),
+                entity.SelectionBox.Y2 > 1 ? 2 : 1,
+                ref lightrgbs
+            );
 
             if (meshRefOpaque == null) return;
 
@@ -434,7 +434,8 @@ namespace Vintagestory.GameContent
             HeldItemAnimator itemAnimator = right ? rightHeldItemAnimator : leftHeldItemAnimator;
             ItemSlot slot = right ? eagent?.RightHandItemSlot : eagent?.LeftHandItemSlot;
             ItemStack stack = slot?.Itemstack;
-            if (stack == null || slot is ItemSlotSkill)
+            bool twoHanded = eagent?.RightHandItemSlot?.Itemstack?.Collectible?.GetHeldHandedness(eagent.RightHandItemSlot.Itemstack) == EnumItemHandedness.TwoHandedHold;
+            if (stack == null || slot is ItemSlotSkill || (!right && twoHanded))
             {
                 itemAnimator.Clear();
                 return;

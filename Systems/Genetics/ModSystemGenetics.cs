@@ -23,6 +23,7 @@ namespace Vintagestory.GameContent
             RegisterInterpreter("TextureOverlay", (api, type, json, domain, sourceForLogging) => new TextureOverlayInterpreter(api, type, json, domain, sourceForLogging));
 
             RegisterInterpreter("HorseBaseColor", (api, type, json, domain, sourceForLogging) => new HorseBaseColorInterpreter(api, type, json, domain, sourceForLogging));
+            RegisterInterpreter("HorsePintoPattern", (api, type, json, domain, sourceForLogging) => new HorsePintoPatternInterpreter(api, type, json, domain, sourceForLogging));
         }
 
         public override void AssetsLoaded(ICoreAPI api)

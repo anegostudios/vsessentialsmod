@@ -14,9 +14,6 @@ namespace Vintagestory.GameContent
     {
         public string Name => "HorseBaseColor";
 
-        // Known viable: SB1, W15, W19, W20, W32, W34, W35
-        public static string[] LethalKIT = ["donkey-white", "donkey-spotting", "W1", "W2", "W3", "W4", "W5", "W6", "W7", "W8", "W9", "W10", "W11", "W13", "W14", "W16", "W17", "W18", "W21", "W22", "W23", "W24", "W25", "W26", "W27", "W28", "W30", "W31", "W33"];
-
         protected string? material = null;
 
         public static VSColor EUMELANIN = VSColor.FromARGB(0xFFc19d64);
@@ -117,21 +114,6 @@ namespace Vintagestory.GameContent
             return texture;
         }
 
-        public BlendedOverlayTexture[] ReadJsonTextures(ICoreAPI api, JsonObject baseJson, string path, string domain, string sourceForLogging)
-        {
-            BlendedOverlayTexture[]? textureVariants = baseJson[path].AsArray<BlendedOverlayTexture>(null, domain)!;
-            if (textureVariants == null)
-            {
-                api.Logger.Warning("Json error: No " + path + " provided for HorseBaseColor on " + sourceForLogging);
-            }
-            else if (!Array.TrueForAll(textureVariants, x => x != null))
-            {
-                api.Logger.Warning("Json error: HorseBaseColor interpreter for " + sourceForLogging + " includes an invalid overlay in " + path);
-                textureVariants = textureVariants.Where(x => x != null).ToArray();
-            }
-            return textureVariants ?? [];
-        }
-
         void IGeneInterpreter.Interpret(Genome genome, ITreeAttribute attributes, Random random, object organism)
         {
             ITreeAttribute? geneticsTree = attributes.GetTreeAttribute("genetics");
@@ -141,26 +123,6 @@ namespace Vintagestory.GameContent
             if (!geneticsTree.HasAttribute("pigmentRandom")) geneticsTree.SetDouble("pigmentRandom", random.NextDouble());
             if (!geneticsTree.HasAttribute("fadingRandom")) geneticsTree.SetDouble("fadingRandom", random.NextDouble());
         }
-
-
-        void IGeneInterpreter.FinalizeSpawn(Genome genome, GeneInitializer? initializer, Random random)
-        {
-            genome.SetNotHomozygousFor("frame", ["frame"], initializer, "wildtype");
-
-            genome.SetNotHomozygousFor("KIT", LethalKIT, initializer, "wildtype");
-            genome.SetNotHomozygousFor("MITF", ["SW3", "Macchiato", "SW5"], initializer, "wildtype");
-            genome.SetNotHomozygousFor("PAX3", ["SW4"], initializer, "wildtype");
-        }
-
-        bool IGeneInterpreter.IsEmbryonicLethal(Genome genome)
-        {
-            return genome.HasOnlyAlleles("KIT", LethalKIT)
-                || genome.HasOnlyAlleles("MITF", ["SW3", "Macchiato", "SW5"])
-                || genome.HasOnlyAlleles("PAX3", ["SW4"])
-                // Not strictly speaking _embryonic_ lethal, but while it's unimplemented we really, really, don't want homozygous horses appearing in save files
-                || genome.HasOnlyAlleles("frame", "frame");
-        }
-
 
         // Generates a color with random value between 32 and 40, and low saturation
         public static VSColor GetRandomLighting(double random)
@@ -454,10 +416,17 @@ namespace Vintagestory.GameContent
             }
             else if (color.R >= (PerlinoManeColor.R + GoldenManeColor.R) / 2 
                 && color.G >= (PerlinoManeColor.G + GoldenManeColor.G) / 2 
-                && color.B >= (PerlinoManeColor.B + GoldenManeColor.B) / 2)
+                && color.B >= (DarkPerlinoManeColor.B + GoldenManeColor.B) / 2) // Deliberately lower blue
             {
-                mane = GoldenBase.Clone();
+                mane = GoldenMane.Clone();
                 mane.ColorShift = new VSColor(ColorBlend.GrainExtract(color.AsInt, GoldenManeColor.AsInt));
+            }
+            else if (color.R >= (PerlinoManeColor.R + DarkPerlinoManeColor.R) / 2 
+                && color.G >= (PerlinoManeColor.G + DarkPerlinoManeColor.G) / 2 
+                && color.B >= (PerlinoManeColor.B + DarkPerlinoManeColor.B) / 2)
+            {
+                mane = PerlinoMane.Clone();
+                mane.ColorShift = new VSColor(ColorBlend.GrainExtract(color.AsInt, PerlinoManeColor.AsInt));
             }
             // This texture looks good on horses with light bodies and dark manes
             else if (color.R > DarkBrownManeColor.R - 30 && color.R < DarkBrownManeColor.R + 30
@@ -496,7 +465,8 @@ namespace Vintagestory.GameContent
                 mane = DarkPerlinoMane.Clone();
                 mane.ColorShift = new VSColor(ColorBlend.GrainExtract(color.AsInt, DarkPerlinoManeColor.AsInt));
             }
-            else if (color.G >= (AuburnManeColor.G + SorrelManeColor.G) / 2 
+            else if (color.R < AuburnManeColor.R + 10
+                && color.G >= (AuburnManeColor.G + SorrelManeColor.G) / 2 
                 && color.B >= (AuburnManeColor.B + SorrelManeColor.B) / 2)
             {
                 mane = AuburnMane.Clone();

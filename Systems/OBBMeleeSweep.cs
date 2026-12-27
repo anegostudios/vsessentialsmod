@@ -224,7 +224,7 @@ namespace Vintagestory.GameContent
             if (stack?.Collectible.GetCollectibleInterface<IHeldAttackDamageModes>()?.GetDamageMode(stack) == null) return;
 
             heldAttackTempAttributes = stack.TempAttributes;
-            if (isClientReporter) heldAttackDamageType = player.GetHeldAttackDamageType(weaponSlot!);
+            if (isClientReporter) heldAttackDamageType = player.GetCommittedDamageModeType(weaponSlot!);
         }
 
         public void Begin()
@@ -314,7 +314,7 @@ namespace Vintagestory.GameContent
             if (heldAttackTempAttributes != null)
             {
                 if (!hasOriginalWeaponStack()) return;
-                damageModeType = ((EntityPlayer)attacker).GetHeldAttackDamageType(weaponSlot);
+                damageModeType = ((EntityPlayer)attacker).GetCommittedDamageModeType(weaponSlot);
                 if (damageModeType == null) return;
             }
 
@@ -534,7 +534,8 @@ namespace Vintagestory.GameContent
             var target = hitboxes.entity;
             var slot = weaponSlot ?? (attacker as EntityAgent)?.RightHandItemSlot;
             var stack = slot?.Itemstack;
-            var damageType = damageModeType ?? stack?.Collectible.GetDamageType(stack) ?? config.DamageType;
+            var attackDamageType = (attacker as EntityPlayer)?.GetHeldAttackDamageType(slot, damageModeType);
+            var damageType = attackDamageType ?? stack?.Collectible.GetDamageType(stack) ?? config.DamageType;
             // Capture the hit before damage callbacks can change the target's pose.
             system.HitDebug?.RecordHit(hitboxes, bone, hitBox, damageType, weaponBoxes);
             Vec3d? damageParticlePosition = null;
@@ -544,7 +545,7 @@ namespace Vintagestory.GameContent
             {
                 damageParticlePosition = new(hitPosition.X, hitPosition.Y, hitPosition.Z);
             }
-            float damage = IHeldAttackDamageModes.GetCommittedAttackPower(stack, damageModeType)
+            float damage = (attacker as EntityPlayer)?.GetHeldAttackPower(slot, damageModeType)
                 ?? stack?.Collectible.GetAttackPower(stack) ?? 0.5f;
             damage *= attacker.Stats.GetBlended("meleeWeaponsDamage");
 
@@ -562,7 +563,7 @@ namespace Vintagestory.GameContent
                     damage *= (float)attacker.World.Config.GetDecimal("underwaterFloatingDamageMultiplier", 0.8);
                 }
 
-                bool applyUnderwaterPenalty = damageModeType == null || config.HasUnderwaterPenaltyOverride
+                bool applyUnderwaterPenalty = attackDamageType == null || config.HasUnderwaterPenaltyOverride
                     ? config.ApplyUnderwaterPenalty
                     : damageType != EnumDamageType.PiercingAttack;
                 if (applyUnderwaterPenalty)
@@ -580,7 +581,9 @@ namespace Vintagestory.GameContent
                 SourceEntity = attacker,
                 Type = damageType,
                 DamageTier = stack == null ? 0 : slot == null ? stack.Collectible.ToolTier : stack.Collectible.GetToolTier(slot),
-                KnockbackStrength = stack?.Collectible.GetKnockbackStrength(stack) ?? 1f
+                KnockbackStrength = (attacker as EntityPlayer)?.GetHeldAttackKnockbackStrength(slot)
+                    ?? stack?.Collectible.GetKnockbackStrength(stack)
+                    ?? 1f
             };
 
             if (attacker is EntityPlayer && !target.IsActivityRunning("invulnerable"))

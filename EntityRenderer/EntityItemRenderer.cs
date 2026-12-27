@@ -78,6 +78,7 @@ namespace Vintagestory.GameContent
         float scaleRand;
         float yRotRand;
 
+        Vec4f lightrgbs = new Vec4f();
         Vec3d lerpedPos = new Vec3d();
         ItemSlot inslot;
         float accum = 0;
@@ -180,14 +181,10 @@ namespace Vintagestory.GameContent
                 }
 
 
-                BlockPos pos = entityitem.Pos.AsBlockPos;
-                Vec4f lightrgbs = capi.World.BlockAccessor.GetLightRGBs(pos.X, pos.InternalY, pos.Z);
+                capi.World.BlockAccessor.GetLightRGBs((int)entityitem.Pos.X, (int)entityitem.Pos.InternalY, (int)entityitem.Pos.Z, ref lightrgbs);
                 int temp = (int)entityitem.Itemstack.Collectible.GetTemperature(capi.World, entityitem.Itemstack);
-                float[] glowColor = ColorUtil.GetIncandescenceColorAsColor4f(temp);
+                ColorUtil.GetIncandescenceColorAsColor4f(temp, ref glowRgb);
                 int extraGlow = GameMath.Clamp((temp - 550) / 2, 0, 255);
-                glowRgb.R = glowColor[0];
-                glowRgb.G = glowColor[1];
-                glowRgb.B = glowColor[2];
                 glowRgb.A = extraGlow / 255f;
 
                 prog.ExtraGlow = extraGlow;
