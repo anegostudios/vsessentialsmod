@@ -74,6 +74,7 @@ namespace Vintagestory.ServerMods.NoObf
         /// </summary>
         public EvolvingNatFloat angleHoriEvolve = EvolvingNatFloat.createIdentical(0f);
 
+        public float IfAboveSize = 0;
 
         public bool NoLogs;
 

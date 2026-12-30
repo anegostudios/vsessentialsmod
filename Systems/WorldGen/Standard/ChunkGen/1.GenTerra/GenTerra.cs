@@ -42,6 +42,7 @@ namespace Vintagestory.ServerMods
 
         struct ThreadLocalTempData
         {
+            public NewNormalizedSimplexFractalNoise.ColumnNoiseSampler NoiseSampler;
             public double[] LerpedAmplitudes;
             public double[] LerpedThresholds;
             public float[] landformWeights;
@@ -143,6 +144,7 @@ namespace Vintagestory.ServerMods
 
             tempDataThreadLocal = new ThreadLocal<ThreadLocalTempData>(() => new ThreadLocalTempData
             {
+                NoiseSampler = new NewNormalizedSimplexFractalNoise.ColumnNoiseSampler(terrainNoise),
                 LerpedAmplitudes = new double[terrainGenOctaves],
                 LerpedThresholds = new double[terrainGenOctaves],
                 landformWeights = new float[NoiseLandforms.landforms.LandFormsByIndex.Length],
@@ -290,6 +292,7 @@ namespace Vintagestory.ServerMods
         private void generate(IServerChunk[] chunks, int chunkX, int chunkZ, bool requiresChunkBorderSmoothing)
         {
             IMapChunk mapchunk = chunks[0].MapChunk;
+            IMapRegion region = mapchunk.MapRegion;
             const int chunksize = GlobalConstants.ChunkSize;
 
             int upheavalMapUpLeft = 0;
@@ -297,8 +300,8 @@ namespace Vintagestory.ServerMods
             int upheavalMapBotLeft = 0;
             int upheavalMapBotRight = 0;
 
-            IntDataMap2D climateMap = chunks[0].MapChunk.MapRegion.ClimateMap;
-            IntDataMap2D oceanMap = chunks[0].MapChunk.MapRegion.OceanMap;
+            IntDataMap2D climateMap = region.ClimateMap;
+            IntDataMap2D oceanMap = region.OceanMap;
             int regionChunkSize = api.WorldManager.RegionSize / chunksize;
             float cfac = (float)climateMap.InnerSize / regionChunkSize;
 
@@ -323,7 +326,7 @@ namespace Vintagestory.ServerMods
                 oceanBotRight = oceanMap.GetUnpaddedInt((int)(rlX * ofac + ofac), (int)(rlZ * ofac + ofac));
             }
 
-            IntDataMap2D upheavalMap = chunks[0].MapChunk.MapRegion.UpheavelMap;
+            IntDataMap2D upheavalMap = region.UpheavelMap;
             if (upheavalMap != null)
             {
                 float ufac = (float)upheavalMap.InnerSize / regionChunkSize;
@@ -337,7 +340,7 @@ namespace Vintagestory.ServerMods
             int rockID = gcfg.defaultRockId;
             float oceanicityFac = api.WorldManager.MapSizeY / 256 * 0.33333f; // At a mapheight of 255, submerge land by up to 85 blocks
 
-            IntDataMap2D landformMap = mapchunk.MapRegion.LandformMap;
+            IntDataMap2D landformMap = region.LandformMap;
             // # of pixels for each chunk (probably 1, 2, or 4) in the land form map
             float chunkPixelSize = landformMap.InnerSize / regionChunkSize;
             // Start coordinates for the chunk in the region map
@@ -412,22 +415,15 @@ namespace Vintagestory.ServerMods
                         lerpedTh[i] = GameMath.BiLerp(octThX0[i], octThX1[i], octThX2[i], octThX3[i], lxChunkBlockDelta, lzChunkBlockDelta);
                     }
 
-                    // Create that directional compression effect.
-                    VectorXZ dist = NewDistortionNoise(worldX, worldZ);
-                    VectorXZ distTerrain = ApplyIsotropicDistortionThreshold(dist * terrainDistortionMultiplier, terrainDistortionThreshold,
-                        terrainDistortionMultiplier * maxDistortionAmount);
-
-                    // Get Y distortion from oceanicity and upheaval
-                    float upHeavalStrength = GameMath.BiLerp(upheavalMapUpLeft, upheavalMapUpRight, upheavalMapBotLeft, upheavalMapBotRight, lxChunkBlockDelta, lzChunkBlockDelta);
+                    float upheavalStrength = GameMath.BiLerp(upheavalMapUpLeft, upheavalMapUpRight, upheavalMapBotLeft, upheavalMapBotRight, lxChunkBlockDelta, lzChunkBlockDelta);
                     float oceanicity = GameMath.BiLerp(oceanUpLeft, oceanUpRight, oceanBotLeft, oceanBotRight, lxChunkBlockDelta, lzChunkBlockDelta) * oceanicityFac;
-                    VectorXZ distGeo = ApplyIsotropicDistortionThreshold(dist * geoDistortionMultiplier, geoDistortionThreshold, geoDistortionMultiplier * maxDistortionAmount);
 
-                    float distY = oceanicity + ComputeOceanAndUpheavalDistY(upHeavalStrength, worldX, worldZ, distGeo);
+                    GetTerrainDistortion(worldX, worldZ, upheavalStrength, oceanicity, out double distX, out float distY, out double distZ);
 
-                    columnResults[chunkIndex2d].WaterBlockID = oceanicity > 1 ? gcfg.saltWaterBlockId : gcfg.waterBlockId;
+                    columnResults[chunkIndex2d].WaterBlockID = GetWaterBlockId(region, worldX, worldZ, oceanicity);
 
                     // Prepare the noise for the entire column.
-                    NewNormalizedSimplexFractalNoise.ColumnNoise columnNoise = terrainNoise.ForColumn(verticalNoiseRelativeFrequency, lerpedAmps, lerpedTh, worldX + distTerrain.X, worldZ + distTerrain.Z);
+                    NewNormalizedSimplexFractalNoise.ColumnNoise columnNoise = data.NoiseSampler.ForColumn(verticalNoiseRelativeFrequency, lerpedAmps, lerpedTh, worldX + distX, worldZ + distZ);
                     double noiseBoundMin = columnNoise.BoundMin;
                     double noiseBoundMax = columnNoise.BoundMax;
 
@@ -616,7 +612,38 @@ namespace Vintagestory.ServerMods
         }
 
 
-        LerpedWeightedIndex2DMap GetOrLoadLerpedLandformMap(IMapChunk mapchunk, int regionX, int regionZ)
+        /// <summary>
+        /// Returns the water block ID for a column before surface freezing, using the scaled oceanicity.
+        /// </summary>
+        public int GetWaterBlockId(IMapRegion region, int worldX, int worldZ, float oceanicity)
+        {
+            return oceanicity > 1 ? gcfg.saltWaterBlockId : gcfg.waterBlockId;
+        }
+
+        /// <summary>
+        /// Creates an independent sampler for the current world's terrain noise after worldgen initialization
+        /// </summary>
+        public NewNormalizedSimplexFractalNoise.ColumnNoiseSampler CreateNoiseSampler()
+        {
+            if (terrainNoise == null) throw new InvalidOperationException("Terrain noise has not been initialized.");
+            return new NewNormalizedSimplexFractalNoise.ColumnNoiseSampler(terrainNoise);
+        }
+
+        /// <summary>
+        /// Computes the offsets for terrain noise (X and Z) and landform thresholds (Y) after worldgen initialization
+        /// </summary>
+        public void GetTerrainDistortion(int worldX, int worldZ, float upheavalStrength, float oceanicity, out double distX, out float distY, out double distZ)
+        {
+            VectorXZ dist = NewDistortionNoise(worldX, worldZ);
+            VectorXZ distTerrain = ApplyIsotropicDistortionThreshold(dist * terrainDistortionMultiplier, terrainDistortionThreshold, terrainDistortionMultiplier * maxDistortionAmount);
+            VectorXZ distGeo = ApplyIsotropicDistortionThreshold(dist * geoDistortionMultiplier, geoDistortionThreshold, geoDistortionMultiplier * maxDistortionAmount);
+
+            distX = distTerrain.X;
+            distY = oceanicity + ComputeOceanAndUpheavalDistY(upheavalStrength, worldX, worldZ, distGeo);
+            distZ = distTerrain.Z;
+        }
+
+        public LerpedWeightedIndex2DMap GetOrLoadLerpedLandformMap(IMapChunk mapchunk, int regionX, int regionZ)
         {
             // 1. Load?
             LandformMapByRegion.TryGetValue(regionZ * regionMapSize + regionX, out LerpedWeightedIndex2DMap map);
@@ -631,7 +658,7 @@ namespace Vintagestory.ServerMods
         }
 
 
-        private void GetInterpolatedOctaves(float[] indices, out double[] amps, out double[] thresholds)
+        public void GetInterpolatedOctaves(float[] indices, out double[] amps, out double[] thresholds)
         {
             amps = new double[terrainGenOctaves];
             thresholds = new double[terrainGenOctaves];
@@ -656,19 +683,19 @@ namespace Vintagestory.ServerMods
 
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        void StartSampleDisplacedYThreshold(float distortedPosY, int mapSizeYm2, out int yBase)
+        public void StartSampleDisplacedYThreshold(float distortedPosY, int mapSizeYm2, out int yBase)
         {
             yBase = GameMath.Clamp((int)Math.Floor(distortedPosY), 0, mapSizeYm2);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        float ContinueSampleDisplacedYThreshold(int yBase, float ySlide, float[] thresholds)
+        public float ContinueSampleDisplacedYThreshold(int yBase, float ySlide, float[] thresholds)
         {
             return GameMath.Lerp(thresholds[yBase], thresholds[yBase + 1], ySlide);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        float ComputeOceanAndUpheavalDistY(float upheavalStrength, double worldX, double worldZ, VectorXZ distGeo)
+        public float ComputeOceanAndUpheavalDistY(float upheavalStrength, double worldX, double worldZ, VectorXZ distGeo)
         {
             float upheavalNoiseValue = (float)geoUpheavalNoise.Noise((worldX + distGeo.X) / 400.0, (worldZ + distGeo.Z) / 400.0) * 0.9f;
             float upheavalMultiplier = Math.Min(0, 0.5f - upheavalNoiseValue);
@@ -676,7 +703,7 @@ namespace Vintagestory.ServerMods
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        void ComputeGeoUpheavalTaper(double posY, double distY, double taperThreshold, double geoUpheavalAmplitude, double mapSizeY, ref double threshold)
+        public void ComputeGeoUpheavalTaper(double posY, double distY, double taperThreshold, double geoUpheavalAmplitude, double mapSizeY, ref double threshold)
         {
             const double AMPLITUDE_MODIFIER = 40.0;
             if (posY > taperThreshold && distY < -2)
@@ -688,7 +715,7 @@ namespace Vintagestory.ServerMods
         }
 
         // Closesly matches the old two-noise distortion in a given seed, but is more fair to all angles.
-        VectorXZ NewDistortionNoise(double worldX, double worldZ)
+        public VectorXZ NewDistortionNoise(double worldX, double worldZ)
         {
             double noiseX = worldX / 400.0;
             double noiseZ = worldZ / 400.0;
@@ -699,7 +726,7 @@ namespace Vintagestory.ServerMods
         // Cuts off the distortion in a circle rather than a square.
         // Between this and the new distortion noise, this makes the bigger difference.
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        VectorXZ ApplyIsotropicDistortionThreshold(VectorXZ dist, double threshold, double maximum)
+        public VectorXZ ApplyIsotropicDistortionThreshold(VectorXZ dist, double threshold, double maximum)
         {
             double distMagnitudeSquared = dist.X * dist.X + dist.Z * dist.Z;
             double thresholdSquared = threshold * threshold;
@@ -738,7 +765,7 @@ namespace Vintagestory.ServerMods
             return z * chunksize + x;
         }
 
-        struct VectorXZ
+        public struct VectorXZ
         {
             public double X, Z;
             public static VectorXZ operator *(VectorXZ a, double b) => new VectorXZ { X = a.X * b, Z = a.Z * b };

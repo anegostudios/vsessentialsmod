@@ -919,6 +919,8 @@ namespace Vintagestory.GameContent
         public float xangle = 0, yangle = 0, zangle = 0;
         IMountable ims;
 
+        static double[] quat = Quaterniond.Create();
+
         public void loadModelMatrix(Entity entity, float dt, bool isShadowPass)
         {
             EntityPlayer entityPlayer = capi.World.Player.Entity;
@@ -962,7 +964,8 @@ namespace Vintagestory.GameContent
             long carrierId = entityPhysics?.StandingColliderId ?? 0;
             Collider carrier = null;
             bool onCarrier = carrierId != 0 && entity.World.CollisionScene.TryGetCollider(carrierId, out carrier);
-            double[] quat = Quaterniond.Create();
+            Quaterniond.Identity_(quat);
+
             if (onCarrier)
             {
                 ApplyStandingColliderTransform(ModelMat, quat, carrier.Transform, entity.Pos.Yaw, entity.CollisionBox);
@@ -1005,7 +1008,7 @@ namespace Vintagestory.GameContent
 
 
             Quaterniond.RotateX(quat, quat, bodyPitch + rotX * GameMath.DEG2RAD + (fuglyHack ? yaw * sign : 0));
-            Quaterniond.RotateY(quat, quat, (fuglyHack ? 0 : yaw));
+            Quaterniond.RotateY(quat, quat, fuglyHack ? 0 : yaw);
             Quaterniond.RotateZ(quat, quat, entity.Pos.Roll + stepPitch + rotZ * GameMath.DEG2RAD + (fuglyHack ? GameMath.PIHALF * (climbonfacing == BlockFacing.WEST ? -1 : 1) : 0));
 
             Quaterniond.RotateX(quat, quat, xangle);

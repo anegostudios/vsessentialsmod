@@ -752,34 +752,46 @@ public class EntityBehaviorPlayerPhysics : EntityBehaviorControlledPhysics, IRem
         double minZ = -maxZ;
         Cuboidf col = new((float)minX, entity.CollisionBox.Y1, (float)minZ, (float)maxX, entity.CollisionBox.Y2, (float)maxZ);
 
-        double newYPos = pos.Y;
+        double maxLift = getStepUpSpeed(controls) * dtFac;
+        double lift = 0;
         foreach (Cuboidd steppableBox in steppableBoxes)
         {
-            if (steppableBox.Y2 <= entityCollisionBox.Y1) continue;
+            double heightDiff = steppableBox.Y2 - entityCollisionBox.Y1;
+            if (heightDiff <= 0) continue;
 
-            double heightDiff = steppableBox.Y2 - entityCollisionBox.Y1 + stepClearance;
-            Vec3d stepPos = new(GameMath.Clamp(newPos.X, steppableBox.MinX, steppableBox.MaxX), newPos.Y + heightDiff, GameMath.Clamp(newPos.Z, steppableBox.MinZ, steppableBox.MaxZ));
+            double x = GameMath.Clamp(newPos.X, steppableBox.MinX, steppableBox.MaxX);
+            double z = GameMath.Clamp(newPos.Z, steppableBox.MinZ, steppableBox.MaxZ);
+            double dx = x - GameMath.Clamp(x, entityCollisionBox.X1, entityCollisionBox.X2);
+            double dz = z - GameMath.Clamp(z, entityCollisionBox.Z1, entityCollisionBox.Z2);
 
-            bool canStep = !collisionTester.IsColliding(entity.World, col, stepPos, pos.Dimension, false);
+            double fractionX = getStepFraction(dx, pos.Motion.X * dtFac, newPos.X - pos.X);
+            double fractionZ = getStepFraction(dz, pos.Motion.Z * dtFac, newPos.Z - pos.Z);
+            double fraction = Math.Min(fractionX, fractionZ);
+            if (fraction <= 0) continue;
 
-            if (canStep)
-            {
-                double stepUpSpeed = getStepUpSpeed(controls);
-                if (!steppableBox.IntersectsOrTouches(entityCollisionBox))
-                {
-                    newYPos = Math.Max(newYPos, Math.Min(pos.Y + stepUpSpeed * dtFac, steppableBox.Y2 - entity.CollisionBox.Y1 + stepClearance));
-                }
-                else
-                {
-                    newYPos = Math.Max(newYPos, pos.Y + stepUpSpeed * dtFac);
-                }
-            }
+            double targetLift = fraction < 1 ? heightDiff * fraction : heightDiff + stepClearance;
+            if (targetLift <= lift) continue;
+
+            stepPosition.Set(x, newPos.Y + heightDiff + stepClearance, z);
+            if (collisionTester.IsColliding(entity.World, col, stepPosition, pos.Dimension, false)) continue;
+
+            lift = Math.Min(targetLift, maxLift);
+            if (lift == maxLift) break;
         }
-        if (newYPos <= pos.Y || !canStepUp(pos, newYPos - pos.Y)) return false;
+        if (lift <= 0) return false;
 
-        pos.Y = newYPos;
+        lift += Math.Max(0, -pos.Motion.Y * dtFac);
+        if (!canStepUp(pos, lift)) return false;
+
+        pos.Y += lift;
         collisionTester.ApplyTerrainCollision(entity, pos, dtFac, ref newPos);
         return true;
+    }
+
+    private static double getStepFraction(double gap, double motion, double travel)
+    {
+        if (gap == 0 || motion / gap >= 1) return 1;
+        return travel / gap;
     }
     #endregion
 

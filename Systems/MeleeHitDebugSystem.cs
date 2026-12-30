@@ -27,7 +27,7 @@ public class MeleeHitDebugSystem : ModSystem
                 {
                     if (api.ModLoader.GetModSystem<OBBMeleeSweepSystem>() == null)
                     {
-                        return TextCommandResult.Error(Lang.Get("OBB combat is disabled in this world. Run /worldconfig obbCombat true, then leave and reopen the world."));
+                        return TextCommandResult.Error(Lang.Get("cmd-meleehitdebug-obb-disabled"));
                     }
                     float seconds = (float)args[0];
                     if (!float.IsFinite(seconds) || seconds < 0 || seconds > 300)
@@ -37,7 +37,7 @@ public class MeleeHitDebugSystem : ModSystem
                     durationSeconds = seconds;
                     return TextCommandResult.Success(seconds == 0
                         ? Lang.Get("Melee impact recording off.")
-                        : Lang.Get("Melee impacts retained for {0} seconds. Target: gray, struck bone: white. Slash: red, pierce: cyan, tear: purple, blunt: orange.", seconds));
+                        : Lang.Get("cmd-meleehitdebug-on", seconds));
                 })
             .EndSubCommand();
     }

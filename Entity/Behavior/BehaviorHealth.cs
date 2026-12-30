@@ -464,8 +464,8 @@ public class EntityBehaviorHealth : EntityBehavior
                 if (Math.Abs(mul - 1) > 0.1)
                 {
                     var dmgtype = Lang.Get("damagetype-" + ((EnumDamageType)i).ToString().ToLowerInvariant());
-                    if (mul > 1) infotext.AppendLine(Lang.Get("Weak against {0} damage", dmgtype));
-                    else infotext.AppendLine(Lang.Get("Resistant to {0} damage", dmgtype));
+                    if (mul > 1) infotext.AppendLine(Lang.Get("entityinfo-damage-weakness", dmgtype));
+                    else infotext.AppendLine(Lang.Get("entityinfo-damage-resistance", dmgtype));
                 }
             }
         }

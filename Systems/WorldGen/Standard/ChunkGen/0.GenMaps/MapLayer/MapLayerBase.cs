@@ -1,4 +1,4 @@
-﻿using Vintagestory.API.Datastructures;
+using Vintagestory.API.Datastructures;
 
 #nullable disable
 
@@ -6,8 +6,8 @@ namespace Vintagestory.ServerMods
 {
     public abstract class MapLayerBase : NoiseBase
     {
-        internal IntDataMap2D inputMap;
-        internal IntDataMap2D outputMap;
+        protected internal IntDataMap2D inputMap;
+        protected internal IntDataMap2D outputMap;
 
         public MapLayerBase(long seed) : base(seed)
         {

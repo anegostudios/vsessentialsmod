@@ -74,6 +74,7 @@ namespace Vintagestory.ServerMods
             for (int i = 0; i < trunks.Length; i++)
             {
                 trunk = config.trunks[i];
+                if (size < trunk.IfAboveSize) continue;
 
                 if (random.NextDouble() <= trunk.probability)
                 {

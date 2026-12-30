@@ -38,10 +38,29 @@ namespace Vintagestory.ServerMods
         public int Climate;
     }
 
+    public enum EnumWorldGenMap
+    {
+        Climate,
+        Upheaval,
+        Ocean,
+        Forest,
+        Shrub,
+        Biome,
+        Beach,
+        GeologicProvince,
+        Landform
+    }
+
+    public delegate MapLayerBase MapGeneratorDelegate(long seed, NoiseClimate climate, MapLayerBase vanillaGenerator);
+    public delegate void MapModifierDelegate(IntDataMap2D map, IMapRegion region, int regionX, int regionZ);
+
     public class GenMaps : ModSystem
     {
         ICoreServerAPI sapi;
         ICoreClientAPI capi;
+
+        readonly Dictionary<EnumWorldGenMap, MapGeneratorDelegate> generators = new();
+        readonly Dictionary<EnumWorldGenMap, MapModifierDelegate> modifiers = new();
 
         public MapLayerBase upheavelGen;
         public MapLayerBase oceanGen;
@@ -71,7 +90,29 @@ namespace Vintagestory.ServerMods
 
         public static float upheavelCommonness;
 
+        
+        public void OverrideMapGen(EnumWorldGenMap map, MapGeneratorDelegate handler)
+        {
+            ArgumentNullException.ThrowIfNull(handler);
+            if (!generators.TryAdd(map, handler))
+            {
+                throw new InvalidOperationException($"A generator for {map} is already registered by {generators[map].Method.DeclaringType}.");
+            }
+        }
 
+        public void RegisterMapModifier(EnumWorldGenMap map, MapModifierDelegate modifier)
+        {
+            ArgumentNullException.ThrowIfNull(modifier);
+
+            if (!modifiers.ContainsKey(map))
+            {
+                modifiers[map] = modifier;
+            }
+            else
+            {
+                modifiers[map] += modifier;
+            }
+        }
 
         public override bool ShouldLoad(EnumAppSide side)
         {
@@ -285,15 +326,38 @@ namespace Vintagestory.ServerMods
                 ForceRandomLandArea(spawnPosX, spawnPosZ, radius);
             }
 
-            climateGen = GetClimateMapGen(seed + 1, noiseClimate);
-            upheavelGen = GetGeoUpheavelMapGen(seed + 873, TerraGenConfig.geoUpheavelMapScale);
-            oceanGen = GetOceanMapGen(seed + 1873, landcover, TerraGenConfig.oceanMapScale, oceanscale, requireLandAt, requiresSpawnOffset);
-            forestGen = GetForestMapGen(seed + 2, TerraGenConfig.forestMapScale);
-            bushGen = GetForestMapGen(seed + 109, TerraGenConfig.shrubMapScale);
-            flowerGen = GetForestMapGen(seed + 223, TerraGenConfig.forestMapScale);
-            beachGen = GetBeachMapGen(seed + 2273, TerraGenConfig.beachMapScale);
-            geologicprovinceGen = GetGeologicProvinceMapGen(seed + 3, sapi);
-            landformsGen = GetLandformMapGen(seed + 4, noiseClimate, sapi, landformScale);
+            const int climateOffset = 1;
+            const int upheavalOffset = 873;
+            const int oceanOffset = 1873;
+            const int forestOffset = 2;
+            const int shrubOffset = 109;
+            const int biomeOffset = 223;
+            const int beachOffset = 2273;
+            const int geologicProvinceOffset = 3;
+            const int landformOffset = 4;
+
+            climateGen = GetClimateMapGen(seed + climateOffset, noiseClimate);
+            upheavelGen = GetGeoUpheavelMapGen(seed + upheavalOffset, TerraGenConfig.geoUpheavelMapScale);
+            oceanGen = GetOceanMapGen(seed + oceanOffset, landcover, TerraGenConfig.oceanMapScale, oceanscale, requireLandAt, requiresSpawnOffset);
+            forestGen = GetForestMapGen(seed + forestOffset, TerraGenConfig.forestMapScale);
+            bushGen = GetForestMapGen(seed + shrubOffset, TerraGenConfig.shrubMapScale);
+            flowerGen = GetForestMapGen(seed + biomeOffset, TerraGenConfig.forestMapScale);
+            beachGen = GetBeachMapGen(seed + beachOffset, TerraGenConfig.beachMapScale);
+            geologicprovinceGen = GetGeologicProvinceMapGen(seed + geologicProvinceOffset, sapi);
+            landformsGen = GetLandformMapGen(seed + landformOffset, noiseClimate, sapi, landformScale);
+
+            if (generators.Count > 0)
+            {
+                replaceMapGen(EnumWorldGenMap.Climate, seed + climateOffset, noiseClimate, ref climateGen);
+                replaceMapGen(EnumWorldGenMap.Upheaval, seed + upheavalOffset, noiseClimate, ref upheavelGen);
+                replaceMapGen(EnumWorldGenMap.Ocean, seed + oceanOffset, noiseClimate, ref oceanGen);
+                replaceMapGen(EnumWorldGenMap.Forest, seed + forestOffset, noiseClimate, ref forestGen);
+                replaceMapGen(EnumWorldGenMap.Shrub, seed + shrubOffset, noiseClimate, ref bushGen);
+                replaceMapGen(EnumWorldGenMap.Biome, seed + biomeOffset, noiseClimate, ref flowerGen);
+                replaceMapGen(EnumWorldGenMap.Beach, seed + beachOffset, noiseClimate, ref beachGen);
+                replaceMapGen(EnumWorldGenMap.GeologicProvince, seed + geologicProvinceOffset, noiseClimate, ref geologicprovinceGen);
+                replaceMapGen(EnumWorldGenMap.Landform, seed + landformOffset, noiseClimate, ref landformsGen);
+            }
 
             sapi.World.Calendar.OnGetLatitude = getLatitude;
 
@@ -304,6 +368,14 @@ namespace Vintagestory.ServerMods
             noisegenZ = NormalizedSimplexNoise.FromDefaultOctaves(woctaves, 1 / wscale, wpersistence, seed + 1231296);
         }
 
+
+        private void replaceMapGen(EnumWorldGenMap map, long mapSeed, NoiseClimate climate, ref MapLayerBase generator)
+        {
+            if (generators.TryGetValue(map, out var handler))
+            {
+                generator = handler(mapSeed, climate, generator) ?? throw new InvalidOperationException($"Generator for {map} returned null.");
+            }
+        }
 
         private double getLatitude(double posZ)
         {
@@ -352,6 +424,10 @@ namespace Vintagestory.ServerMods
             mapRegion.ClimateMap.Size = noiseSizeClimate + 2 * pad;
             mapRegion.ClimateMap.TopLeftPadding = mapRegion.ClimateMap.BottomRightPadding = pad;
 
+            if (modifiers.TryGetValue(EnumWorldGenMap.Climate, out var modifyClimate))
+            {
+                modifyClimate(mapRegion.ClimateMap, mapRegion, regionX, regionZ);
+            }
 
             mapRegion.ForestMap.Size = noiseSizeForest + 1;
             mapRegion.ForestMap.BottomRightPadding = 1;
@@ -396,6 +472,8 @@ namespace Vintagestory.ServerMods
             mapRegion.LandformMap.Size = noiseSizeLandform + 2 * pad;
             mapRegion.LandformMap.TopLeftPadding = mapRegion.LandformMap.BottomRightPadding = pad;
 
+            ApplyMapModifiers(mapRegion, regionX, regionZ);
+
             if (chunkGenParams?.HasAttribute("forceLandform")==true)
             {
                 var index = chunkGenParams.GetInt("forceLandform");
@@ -418,6 +496,28 @@ namespace Vintagestory.ServerMods
             }
 
             mapRegion.DirtyForSaving = true;
+        }
+
+        private void ApplyMapModifiers(IMapRegion mapRegion, int regionX, int regionZ)
+        {
+            if (modifiers.Count == 0) return;
+
+            modifyMap(EnumWorldGenMap.GeologicProvince, mapRegion.GeologicProvinceMap);
+            modifyMap(EnumWorldGenMap.Ocean, mapRegion.OceanMap);
+            modifyMap(EnumWorldGenMap.Landform, mapRegion.LandformMap);
+            modifyMap(EnumWorldGenMap.Upheaval, mapRegion.UpheavelMap);
+            modifyMap(EnumWorldGenMap.Forest, mapRegion.ForestMap);
+            modifyMap(EnumWorldGenMap.Shrub, mapRegion.ShrubMap);
+            modifyMap(EnumWorldGenMap.Biome, mapRegion.BiomeMap);
+            modifyMap(EnumWorldGenMap.Beach, mapRegion.BeachMap);
+
+            void modifyMap(EnumWorldGenMap type, IntDataMap2D map)
+            {
+                if (modifiers.TryGetValue(type, out var modifier))
+                {
+                    modifier(map, mapRegion, regionX, regionZ);
+                }
+            }
         }
 
         private void forceNoUpheavel(IMapRegion mapRegion, int regionX, int regionZ, int pad, int regionsize, ForceLandform fl)
